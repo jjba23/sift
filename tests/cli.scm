@@ -16,6 +16,7 @@
   #:use-module (srfi srfi-13)
   #:use-module (ice-9 format)
   #:use-module (veritas veritas)
+  #:use-module (sift compiler)
   #:use-module (tests helpers)
   #:export (spec))
 
@@ -731,6 +732,45 @@ has exactly one of, which is a question `assert-contains' cannot ask."
    ;; sequence as an empty list.  Both were unreadable: `indent-rules' was
    ;; rejected as "not a list of pairs" however it was written, and `[]' became
    ;; a list holding one empty string.
+     ;; ===== --compiler =====
+
+     (test "--compiler adds the compiler's findings to a lint run"
+       (if (not (compiler-available? 'scheme))
+         (assert-true #t #:name "guild is not installed; skipped")
+         (with-temp-directory
+           (lambda (directory)
+             (let ((source (string-append directory "/unbound.scm")))
+               (spit source "(define (f x) (g x))\n(define (h) (f 1 2))\n")
+               (let ((result (run-sift (list "lint" "--compiler" source))))
+                 (assert-status #:expect 1 #:got result)
+                 (assert-contains #:expect (cadr result) #:got "unbound variable")
+                 (assert-contains #:expect (cadr result) #:got "wrong number of arguments")))))))
+
+     (test "without --compiler the same file passes the rules"
+       (if (not (compiler-available? 'scheme))
+         (assert-true #t #:name "guild is not installed; skipped")
+         (with-temp-directory
+           (lambda (directory)
+             (let ((source (string-append directory "/unbound.scm")))
+               (spit source "(define (f x) (g x))\n(define (h) (f 1 2))\n")
+               ;; The rules do not build a name-resolution tree, so a file the
+               ;; compiler rejects is one they have nothing to say about.  That
+               ;; is the difference the flag exists to cross.
+               (let ((result (run-sift (list "lint" source))))
+                 (assert-status #:expect 0 #:got result)))))))
+
+     (test "--compiler says nothing about a file that compiles"
+       (if (not (compiler-available? 'scheme))
+         (assert-true #t #:name "guild is not installed; skipped")
+         (with-temp-directory
+           (lambda (directory)
+             (let ((source (string-append directory "/fine.scm")))
+               (spit source "(define (f x) x)\n")
+               (let ((result (run-sift (list "lint" "--compiler" source))))
+                 (assert-status #:expect 0 #:got result)
+                 (assert-equal #:expect 0
+                   #:got (occurrences "[compiler]" (cadr result)))))))))
+
    (suite "project configuration"
      #:concurrent? #f
 

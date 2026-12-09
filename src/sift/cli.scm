@@ -75,6 +75,11 @@ Options common to the commands: --dialect, --brackets, --blank-lines,
 --line-length, --style, --severity, --format, --color/--no-color,
 --file-filter/-p, --verbose, --config, --watch.
 
+`--compiler' asks the dialect's own compiler what it makes of a file, and adds
+what it says to the findings.  It is off by default: the rules answer without
+running another program, and a compiler that is not installed is a deployment
+fact rather than a finding.
+
 `--watch' re-runs format, lint, check, fix or ci whenever the files the run
 read change, until the process is interrupted.
 
@@ -157,7 +162,11 @@ Run `sift COMMAND --help' for the options of a command.
    (option '(#\p "file-filter") #t #f
            (lambda (opt name arg state)
              (acons 'file-filter (cons arg (or (assq-ref state 'file-filter) '()))
-                    state)))))
+                    state)))
+   ;; Ask the dialect's own compiler what it makes of the file.  Off by default:
+   ;; the rules answer without running another program.
+   (option '("compiler") #f #f
+           (lambda (opt name arg state) (acons 'compiler #t state)))))
 
 (define (long-names option)
   "Return the long names of @var{option}: every name that is a string."
@@ -1016,6 +1025,50 @@ not worth tidying up when someone asks for a tidy-up."
 (define (findings? warnings)
   (pair? warnings))
 
+;;; ===== the dialect's compiler =====
+;;;
+;;; The rules answer what they can read; the compiler answers what the language
+;;; makes of it -- a name nothing binds, an argument count that does not fit.
+;;; `compile-text/status' already exists for the language server, so the work
+;;; here is turning its diagnostics into the findings the rest of the program
+;;; prints, not writing a second analyzer.
+
+(define (compiler-diagnostic->warning diagnostic path)
+  "Return the lint warning @var{diagnostic} is, located in @var{path}."
+  ;; The diagnostic's position is zero-based and protocol-shaped; a source
+  ;; location is one-based, like every other location this program prints.
+  (make-lint-warning
+    'compiler
+    (compiler-diagnostic-severity diagnostic)
+    (format #f "~a: ~a"
+            (compiler-diagnostic-tool diagnostic)
+            (compiler-diagnostic-message diagnostic))
+    (make-source-location (or path (compiler-diagnostic-tool diagnostic))
+                          (+ 1 (compiler-diagnostic-line diagnostic))
+                          (+ 1 (compiler-diagnostic-column diagnostic))
+                          0 0)
+    #f
+    #f))
+
+(define* (compiler-warnings source #:key (path #f) (dialect 'scheme))
+  "Return the findings @var{dialect}'s compiler makes about @var{source}.
+
+An empty list is an answer -- the compiler ran and found nothing.  A compiler
+that stopped before it could read the file is left to the reader's own errors,
+which are already reported, so its diagnostics are not added twice."
+  (let ((status+diagnostics (compile-text/status source #:dialect dialect
+                                                #:file path)))
+    (if (eq? (car status+diagnostics) 'ok)
+      (map (lambda (diagnostic) (compiler-diagnostic->warning diagnostic path))
+           (cdr status+diagnostics))
+      '())))
+
+;; A run's findings, with the compiler's added when the caller asked for them.
+(define* (all-warnings state source warnings #:key (path #f) (dialect 'scheme))
+  (if (assq 'compiler state)
+    (append warnings (compiler-warnings source #:path path #:dialect dialect))
+    warnings))
+
 (define* (run-lint config files state)
   (let ((fix? (assq 'fix state)))
     (if (or (assq 'stdin state) (null? files))
@@ -1054,8 +1107,14 @@ not worth tidying up when someone asks for a tidy-up."
                                    #:quiet #t #:port (current-error-port))
                   (if (findings? remaining) 1 0))]
               [else
-                (report-warnings config warnings #:files 1)
-                (max status (if (findings? warnings) 1 0))]))))
+                (report-warnings config
+                                 (all-warnings state source warnings
+                                               #:path label #:dialect dialect)
+                                 #:files 1)
+                (max status (if (findings? (all-warnings state source warnings
+                                                         #:path label
+                                                         #:dialect dialect))
+                                1 0))]))))
       ;; the status of the *run* is the worst status any file produced, so
       ;; the accumulator is what carries it from one file to the next
       (run-files
@@ -1075,9 +1134,15 @@ not worth tidying up when someone asks for a tidy-up."
                      [fix?
                        (lint-with-fixes config path source warnings dialect)]
                      [else
-                       (report-warnings config warnings #:files 1)
+                       (report-warnings config
+                                        (all-warnings state source warnings
+                                                      #:path path #:dialect dialect)
+                                        #:files 1)
                        (max file-status
-                            (if (findings? warnings) 1 0))])))))))
+                            (if (findings? (all-warnings state source warnings
+                                                         #:path path
+                                                         #:dialect dialect))
+                                1 0))])))))))
        ;; a run that fixes the files it reads stops at the first one it cannot
        ;; read, for the reason `run-format' gives
        #:parallel? (not fix?)))))
