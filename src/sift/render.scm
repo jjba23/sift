@@ -244,10 +244,6 @@ and stable by definition."
 ;;; described nowhere is a result a code scanning service may discard, so
 ;;; they get a rule of their own.
 
-(define pseudo-rules
-  `((reader . "the file could not be read as Lisp")
-    (format . "the file is not formatted the way sift would format it")))
-
 (define (checker-dialect-names checker)
   "Return the dialects @var{checker} applies to, as names."
   (let ((applies (lint-checker-dialects checker)))
@@ -278,7 +274,7 @@ from the table above, because there is no record to read."
         (example . ,(lint-checker-example checker)))
       `((id . ,(symbol->string name))
         (name . ,(symbol->string name))
-        (description . ,(or (assq-ref pseudo-rules name) (format #f "~a" name)))
+        (description . ,(or (pseudo-rule-description name) (format #f "~a" name)))
         (severity . warning)
         (dialects . ,(map symbol->string dialects))
         (example . #f)))))
@@ -336,7 +332,7 @@ shown beside a finding cannot drift from the rule."
                                     (dialects-sentence dialects))))
      (json-field "help" (json-text (rule-help-text rule)))
      (json-field "helpUri"
-                 (if (assq-ref pseudo-rules name)
+                 (if (pseudo-rule? name)
                    (json-escape sift-home-page)
                    (json-escape (format #f "~a#~a" (sift-rules-page) code))))
      (json-field "defaultConfiguration"

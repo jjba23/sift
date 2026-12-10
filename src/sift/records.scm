@@ -76,6 +76,9 @@
             dialects
             rule-codes
             rule-code
+            pseudo-rules
+            pseudo-rule?
+            pseudo-rule-description
             valid-dialect?
             dialect->string
             string->dialect
@@ -429,6 +432,32 @@ cannot move when the list is re-sorted."
 (define (rule-code name)
   "Return the code of the rule named @var{name}, or @code{#f}."
   (assq-ref rule-codes name))
+
+;;; ===== Rules that are not rules =====
+;;;
+;;; Some findings are about the whole file rather than about a form the rules
+;;; can read: a file the reader could not finish, a file the formatter would
+;;; rewrite, a file the dialect's own compiler rejected.  Each is a *finding*
+;;; that a reader, a `--exclude-checker' or a `sift:disable-next-line' comment
+;;; names the same way it names a rule, but none of them carries a code,
+;;; because a code promises a rule page and a judgement sift made itself.
+;;;
+;;; The descriptions live here rather than in the reporting module so that the
+;;; name a finding is printed with and the name a consumer is told about it
+;;; cannot drift apart.
+
+(define pseudo-rules
+  '((reader . "the file could not be read as Lisp")
+    (format . "the file is not formatted the way sift would format it")
+    (compiler . "the dialect's own compiler reported a problem with the file")))
+
+(define (pseudo-rule? name)
+  "Return @code{#t} when @var{name} names a finding that is not a rule."
+  (and (assq-ref pseudo-rules (if (string? name) (string->symbol name) name)) #t))
+
+(define (pseudo-rule-description name)
+  "Return the description of the pseudo rule @var{name}, or @code{#f}."
+  (assq-ref pseudo-rules (if (string? name) (string->symbol name) name)))
 
 (define (valid-dialect? thing)
   "Return @code{#t} when @var{thing} names a dialect sift reads."

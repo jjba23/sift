@@ -319,7 +319,7 @@ problem, whichever way it was selected."
 
 (define* (lint-ast ast source dialect #:key (file #f) (parse-errors '())
                    (checkers #f) (exclude-checkers '()) (severity 'info)
-                   (options '()))
+                   (extra-warnings '()) (options '()))
   "Lint a tree that is already read, and return the warnings, sorted.
 
 @var{ast} is what @code{read-source} answered for @var{source}, and
@@ -328,6 +328,13 @@ of a run, so a caller that read the source for its own reason -- an editor that
 formats and lints one buffer -- says so here rather than reading it twice to
 ask twice.
 
+@var{extra-warnings} are findings from somewhere other than a checker: the
+dialect's own compiler, when the caller asked it.  They are joined before the
+severity threshold, the suppression comments and the sort are applied, so a
+finding from outside the rules answers to all three exactly as a rule's own
+finding does -- which is what makes `--exclude-checker`, `sift:disable-next-line`
+and the report's ordering work on them without a second mechanism.
+
 The rest of the arguments mean what they mean in @code{lint-source}.
 @var{checkers} selects the checkers to run; @var{exclude-checkers} removes
 some; @var{severity} is the minimum severity to report; @var{options} is the
@@ -335,6 +342,19 @@ alist a checker sees through @code{option}."
   (let* ((selected (checkers-applicable? dialect
                                          #:include checkers
                                          #:exclude exclude-checkers))
+         ;; A pseudo rule is not in the registry, so `checkers-applicable?'
+         ;; has nothing to remove or select for it.  The same selection the
+         ;; caller made for the rules is applied to the findings that come
+         ;; from outside them: `--exclude-checker compiler' silences the
+         ;; compiler, and `--checker compiler' asks for it alone.
+         (excluded-names (map normalise-checker-name (or exclude-checkers '())))
+         (included-names (and checkers (map normalise-checker-name checkers)))
+         (extra (remove (lambda (warning)
+                          (let ((name (lint-warning-checker warning)))
+                            (or (memq name excluded-names)
+                              (and included-names
+                                (not (memq name included-names))))))
+                        extra-warnings))
          (produced
           (append
            (filter (lambda (warning) (not (reader-warning-covered? warning)))
@@ -345,7 +365,8 @@ alist a checker sees through @code{option}."
                options
                (lambda ()
                  ((lint-checker-proc checker) ast source dialect))))
-            selected)))
+            selected)
+           extra))
          (with-file
            (map (lambda (warning)
                   (let ((location (lint-warning-location warning)))
@@ -376,13 +397,15 @@ alist a checker sees through @code{option}."
 
 (define* (lint-source source #:key (dialect 'scheme) (file #f)
                       (checkers #f) (exclude-checkers '()) (severity 'info)
-                      (options '()))
+                      (extra-warnings '()) (options '()))
   "Lint @var{source} and return the warnings, sorted.
 
 @var{checkers} selects the checkers to run; @var{exclude-checkers} removes
 some; @var{severity} is the minimum severity to report.  @var{options} is
 the alist a checker sees through @code{option} -- the line limit, the
-indentation width, the LOOP keyword style."
+indentation width, the LOOP keyword style.  @var{extra-warnings} is what
+@code{lint-ast} means by it: findings from outside the rules, folded into the
+same threshold, suppressions and order."
   (call-with-values
     (lambda () (read-source #:source source #:dialect dialect #:file file))
     (lambda (ast parse-errors)
@@ -392,6 +415,7 @@ indentation width, the LOOP keyword style."
                 #:checkers checkers
                 #:exclude-checkers exclude-checkers
                 #:severity severity
+                #:extra-warnings extra-warnings
                 #:options options))))
 
 (define (severity-at-least? severity minimum)

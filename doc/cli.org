@@ -80,6 +80,7 @@ counterpart, over which the command line takes precedence.
 | ~--indent N~               | format                          | Indentation width (default 2)                                         |
 | ~--indent-char~            | format                          | space or tab, for leading indentation (default ~space~)               |
 | ~--comment-align~          | format                          | Line up contiguous inline comments                                    |
+| ~--compiler~               | lint, ci                        | Add the dialect's own compiler's findings to the report               |
 | ~--file-filter~, ~-p~      | format, lint, check, ci         | Only read files matching these globs when walking a directory         |
 | ~--no-color~               | all                             | No ANSI colour (also honours ~NO_COLOR~ and a non-tty stdout)         |
 | ~--quiet~, ~-q~            | lint, ci                        | Drop the summary line                                                 |
@@ -93,7 +94,41 @@ counterpart, over which the command line takes precedence.
 
 A long option may be abbreviated to any prefix that is unambiguous: ~--dial
 elisp~ denotes ~--dialect elisp~, and both ~--dialect elisp~ and
-~--dialect=elisp~ are accepted.
+~--dialect=elisp~ are accepted.  An abbreviation that fits more than one option
+is refused by name rather than guessed at: ~--com~ fits both
+~--comment-align~ and ~--compiler~, and the run says so.
+
+** Asking the compiler
+:PROPERTIES:
+:CUSTOM_ID: compiler
+:END:
+
+~--compiler~ adds the dialect's own compiler to the report.  The rules read
+what one form at a time can say; a compiler reads the names inside them, and
+reports a name nothing binds or a call with the wrong number of arguments.
+
+#+begin_src shell
+sift lint --compiler src/        # the rules, and guild's opinion of them
+sift ci --compiler .             # the same question, in the pipeline
+#+end_src
+
+The findings join the rules' own in one list, so ~--severity~,
+~--exclude-checker compiler~ and a ~;; sift:disable-next-line compiler~
+comment treat them the same way, and ~--format json~ and ~--format sarif~
+carry them as they carry any other finding.  ~compiler~ is not a rule: it has
+no code and no rule page, and ~sift explain compiler~ prints its description
+where a rule's page would be.  A prose report names it ~compiler~, an editor
+sees the compiler's own name as the diagnostic's source.
+
+It is off by default, because the rules answer without running another
+program, and a compiler that is not installed is a deployment fact rather than
+a finding.
+
+Two things are worth knowing before it runs in a pipeline.  A compiler expands
+macros, so compiling a file *runs* the code those macros contain: with
+~sift ci --compiler~ in a fork's pull request, that is the fork's code running
+on your runner.  And a compiler that is not installed, or that stops before it
+reads the file, contributes nothing; the rules' answer is still the report.
 
 ** Watching
 :PROPERTIES:

@@ -28,6 +28,7 @@
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-13)
   #:use-module (srfi srfi-37)
+  #:use-module (rnrs bytevectors)
   #:use-module (ice-9 format)
   #:use-module (ice-9 rdelim)
   #:use-module (ice-9 ftw)
@@ -192,14 +193,26 @@ Run `sift COMMAND --help' for the options of a command.
 
 Abbreviation is resolved here because the SRFI-37 implementation Guile
 ships matches long names exactly; doing it in one place keeps `--dial',
-`--line-len' and the full spellings interchangeable."
+`--line-len' and the full spellings interchangeable.
+
+An abbreviation that fits more than one option is a usage error rather than a
+guess: `--com' fits both `--comment-align' and `--compiler', and a run that
+silently picked one of them would tidy a file the caller did not ask about."
   (cond
     [(member name long-option-names) name]
     [else
       (let ((matches (filter (lambda (candidate)
                                (string-prefix? name candidate))
                              long-option-names)))
-        (and (= 1 (length matches)) (car matches)))]))
+        (cond
+          [(= 1 (length matches)) (car matches)]
+          [(null? matches) #f]
+          [else
+            (usage-error "`--~a' is ambiguous; it fits ~a"
+                         name (string-join (map (lambda (match)
+                                                  (string-append "--" match))
+                                                matches)
+                                           " and "))]))]))
 
 (define (normalise-long-options args)
   "Rewrite `--name value' into `--name=value' and expand abbreviations.
@@ -900,23 +913,29 @@ two of them have nothing to say to each other."
                     (list (formatting-finding path)))))))
           pairs)))
 
-(define* (lint-findings config pairs)
+(define* (lint-findings config pairs #:key (compiler? #f))
   "Return every lint finding of every source in @var{pairs}."
   (apply append
          (map-ordered
           (lambda (pair)
             (call-with-values
-              (lambda () (lint-text config (cdr pair) #:path (car pair)))
+              (lambda () (lint-text config (cdr pair) #:path (car pair)
+                                    #:compiler? compiler?))
               (lambda (warnings dialect status) warnings)))
           pairs)))
 
-(define* (report-findings config pairs #:key (lint? #f) (formatting? #t))
+(define* (report-findings config pairs #:key (lint? #f) (formatting? #t)
+                          (compiler? #f))
   "Render the findings of the whole run once, and answer the exit status.
 
 @var{lint?} and @var{formatting?} say which of the two questions to ask;
 `check' asks the second, `lint' the first, and `ci' both -- which is what
-makes `ci --format=sarif' one document that holds both answers."
-  (let* ((warnings (append (or (and lint? (lint-findings config pairs)) '())
+makes `ci --format=sarif' one document that holds both answers.
+@var{compiler?} adds the dialect's compiler to the lint question, so that a
+document names the same findings the human report would."
+  (let* ((warnings (append (or (and lint? (lint-findings config pairs
+                                                        #:compiler? compiler?))
+                               '())
                            (or (and formatting? (formatting-findings config pairs))
                              '())))
          (sorted (sort warnings lint-warning<?)))
@@ -924,13 +943,14 @@ makes `ci --format=sarif' one document that holds both answers."
     (if (null? sorted) 0 1)))
 
 (define* (document-status config files #:key (stdin? #f) (label #f)
-                          (lint? #f) (formatting? #t))
+                          (lint? #f) (formatting? #t) (compiler? #f))
   "Answer a run of @var{files} in a format that is one document per run."
   (call-with-values
     (lambda () (read-sources files #:stdin? stdin? #:label label))
     (lambda (pairs status)
       (max status (report-findings config pairs #:lint? lint?
-                                   #:formatting? formatting?)))))
+                                   #:formatting? formatting?
+                                   #:compiler? compiler?)))))
 
 (define* (run-check config files #:key (stdin? #f) (label #f))
   (if (or stdin? (null? files))
@@ -964,10 +984,15 @@ makes `ci --format=sarif' one document that holds both answers."
 ;;; ===== lint =====
 
 (define (validate-checker-names! overrides)
+  "Reject a name that is neither a checker nor a finding sift reports.
+
+A pseudo rule -- `reader', `format', `compiler' -- is a finding a run can
+select and a comment can silence, so a name that reaches here is only wrong
+when nothing at all would answer to it."
   (for-each
    (lambda (key)
      (for-each (lambda (name)
-                 (unless (find-checker name)
+                 (unless (or (find-checker name) (pseudo-rule? name))
                    (usage-error "unknown checker `~a'; run `sift list-checkers' to see them all"
                                 name)))
                (or (assq-ref overrides key) '())))
@@ -987,7 +1012,8 @@ makes `ci --format=sarif' one document that holds both answers."
         (cons 'max-cognitive-complexity (config-ref config 'max-cognitive-complexity))
         (cons 'max-cyclomatic-complexity (config-ref config 'max-cyclomatic-complexity))))
 
-(define* (lint-text config source #:key (path #f) (label #f) (severity #f))
+(define* (lint-text config source #:key (path #f) (label #f) (severity #f)
+                    (compiler? #f))
   "Lint one source, returning @code{(values warnings dialect status)}.
 
 @var{severity} overrides the project's threshold, and is what the fixing
@@ -995,12 +1021,25 @@ commands pass: a fixer fixes everything it can, because `severity' is a
 statement about what a *report* is worth reading rather than about what a
 rewrite is worth making.  A project that says `severity: warning' has said that
 its informational findings are not worth failing a build over, not that they are
-not worth tidying up when someone asks for a tidy-up."
+not worth tidying up when someone asks for a tidy-up.
+
+@var{compiler?} asks the dialect's own compiler for its opinion as well, and
+its findings join the rules' in @code{lint-source} -- so every path that prints
+a finding (human, json, sarif, github) and every mechanism that filters one
+(@var{severity}, @code{--exclude-checker}, @code{sift:disable-next-line}) treats
+a compiler finding as any other.  This is the one place the compiler is run:
+asking it here rather than at each call site is what keeps a run to one
+compile per file."
   (let* ((dialect (dialect-for config path source #:label label))
          (warnings (lint-source source #:dialect dialect #:file path
                                 #:checkers (config-ref config 'checkers)
                                 #:exclude-checkers (config-ref config 'exclude-checkers)
                                 #:severity (or severity (config-ref config 'severity))
+                                #:extra-warnings (if compiler?
+                                                   (compiler-warnings
+                                                     source #:path path
+                                                     #:dialect dialect)
+                                                   '())
                                 #:options (lint-options config))))
     (values warnings dialect 0)))
 
@@ -1033,22 +1072,51 @@ not worth tidying up when someone asks for a tidy-up."
 ;;; here is turning its diagnostics into the findings the rest of the program
 ;;; prints, not writing a second analyzer.
 
-(define (compiler-diagnostic->warning diagnostic path)
-  "Return the lint warning @var{diagnostic} is, located in @var{path}."
-  ;; The diagnostic's position is zero-based and protocol-shaped; a source
-  ;; location is one-based, like every other location this program prints.
-  (make-lint-warning
-    'compiler
-    (compiler-diagnostic-severity diagnostic)
-    (format #f "~a: ~a"
-            (compiler-diagnostic-tool diagnostic)
-            (compiler-diagnostic-message diagnostic))
-    (make-source-location (or path (compiler-diagnostic-tool diagnostic))
-                          (+ 1 (compiler-diagnostic-line diagnostic))
-                          (+ 1 (compiler-diagnostic-column diagnostic))
-                          0 0)
-    #f
-    #f))
+(define (line-column->index source line column)
+  "Return the 0-based character index of @var{column} on @var{line} of @var{source}.
+
+@var{line} and @var{column} are 0-based, as the compiler protocol states them.
+The index is what the suppression comments and the fixing procedures measure
+in, and a location that leaves it at 0 is a finding no directive can silence
+and no fix can reach -- which is exactly what a compiler diagnostic arrives
+with.  A position past the end of the text is the end of the text, because a
+compiler counting a final newline reports one more line than the text has."
+  (let loop ((index 0) (remaining-line line) (remaining-column column))
+    (cond
+      [(>= index (string-length source)) (string-length source)]
+      [(and (zero? remaining-line) (zero? remaining-column)) index]
+      [(zero? remaining-line)
+       (loop (+ index 1) 0 (- remaining-column 1))]
+      [(char=? (string-ref source index) #\newline)
+       (loop (+ index 1) (- remaining-line 1) column)]
+      [else (loop (+ index 1) remaining-line remaining-column)])))
+
+(define (compiler-diagnostic->warning diagnostic source path)
+  "Return the lint warning @var{diagnostic} about @var{source} is.
+
+The diagnostic's position is zero-based and protocol-shaped; a source location
+is one-based, like every other location this program prints, and carries both
+the character index and the byte offset the rest of the program measures in.
+
+@var{path} is @code{#f} for standard input.  It is passed through as it is
+rather than replaced by the compiler's name: a report that says
+`guild:1:15: warning: ...' invites a reader to open a file called `guild',
+where every other finding in the same run says `&lt;stdin&gt;'."
+  (let* ((line (+ 1 (compiler-diagnostic-line diagnostic)))
+         (column (+ 1 (compiler-diagnostic-column diagnostic)))
+         (index (line-column->index source
+                                    (compiler-diagnostic-line diagnostic)
+                                    (compiler-diagnostic-column diagnostic)))
+         (offset (bytevector-length (string->utf8 (substring source 0 index)))))
+    (make-lint-warning
+      'compiler
+      (compiler-diagnostic-severity diagnostic)
+      (format #f "~a: ~a"
+              (compiler-diagnostic-tool diagnostic)
+              (compiler-diagnostic-message diagnostic))
+      (make-source-location* path line column offset index)
+      #f
+      #f)))
 
 (define* (compiler-warnings source #:key (path #f) (dialect 'scheme))
   "Return the findings @var{dialect}'s compiler makes about @var{source}.
@@ -1059,25 +1127,29 @@ which are already reported, so its diagnostics are not added twice."
   (let ((status+diagnostics (compile-text/status source #:dialect dialect
                                                 #:file path)))
     (if (eq? (car status+diagnostics) 'ok)
-      (map (lambda (diagnostic) (compiler-diagnostic->warning diagnostic path))
+      (map (lambda (diagnostic)
+             (compiler-diagnostic->warning diagnostic source path))
            (cdr status+diagnostics))
       '())))
 
-;; A run's findings, with the compiler's added when the caller asked for them.
-(define* (all-warnings state source warnings #:key (path #f) (dialect 'scheme))
-  (if (assq 'compiler state)
-    (append warnings (compiler-warnings source #:path path #:dialect dialect))
-    warnings))
-
 (define* (run-lint config files state)
-  (let ((fix? (assq 'fix state)))
+  (let ((fix? (assq 'fix state))
+        ;; The compiler's findings are answers, not rewrites: none of them
+        ;; carries a fix.  A run that fixes asks the compiler after the fix,
+        ;; so what it reports as left over is what the compiler says about the
+        ;; text the fix produced -- and `--fix --compiler' is not a flag the
+        ;; report silently ignores.
+        (compiler? (and (assq 'compiler state) #t)))
     (if (or (assq 'stdin state) (null? files))
       (let* ((label (or (assq-ref state 'label) (and (pair? files) (car files))))
              (source (get-string-all (current-input-port))))
         (call-with-values (lambda ()
                             (lint-text config source #:path label
                                        ;; a fixer fixes what it can find
-                                       #:severity (and fix? 'info)))
+                                       #:severity (and fix? 'info)
+                                       ;; the first pass of a fixing run asks
+                                       ;; only for what it can rewrite
+                                       #:compiler? (and compiler? (not fix?))))
           (lambda (warnings dialect status)
             (cond
               ;; A buffer that is not a program is left alone: the refusal has
@@ -1100,21 +1172,16 @@ which are already reported, so its diagnostics are not added twice."
                                 fixed))
                        (remaining (call-with-values
                                     (lambda ()
-                                      (lint-text config fixed #:path label))
+                                      (lint-text config fixed #:path label
+                                                 #:compiler? compiler?))
                                     (lambda (left dialect status) left))))
                   (display fixed (current-output-port))
                   (render-warnings remaining #:format (config-ref config 'format)
                                    #:quiet #t #:port (current-error-port))
                   (if (findings? remaining) 1 0))]
               [else
-                (report-warnings config
-                                 (all-warnings state source warnings
-                                               #:path label #:dialect dialect)
-                                 #:files 1)
-                (max status (if (findings? (all-warnings state source warnings
-                                                         #:path label
-                                                         #:dialect dialect))
-                                1 0))]))))
+                (report-warnings config warnings #:files 1)
+                (max status (if (findings? warnings) 1 0))]))))
       ;; the status of the *run* is the worst status any file produced, so
       ;; the accumulator is what carries it from one file to the next
       (run-files
@@ -1128,21 +1195,20 @@ which are already reported, so its diagnostics are not added twice."
                  (lambda ()
                    (lint-text config source #:path path
                               ;; a fixer fixes what it can find
-                              #:severity (and fix? 'info)))
+                              #:severity (and fix? 'info)
+                              ;; the first pass of a fixing run asks only for
+                              ;; what it can rewrite; the compiler is asked
+                              ;; again below, about the text the fix left
+                              #:compiler? (and compiler? (not fix?))))
                  (lambda (warnings dialect file-status)
                    (cond
                      [fix?
-                       (lint-with-fixes config path source warnings dialect)]
+                       (lint-with-fixes config path source warnings dialect
+                                        #:compiler? compiler?)]
                      [else
-                       (report-warnings config
-                                        (all-warnings state source warnings
-                                                      #:path path #:dialect dialect)
-                                        #:files 1)
+                       (report-warnings config warnings #:files 1)
                        (max file-status
-                            (if (findings? (all-warnings state source warnings
-                                                         #:path path
-                                                         #:dialect dialect))
-                                1 0))])))))))
+                            (if (findings? warnings) 1 0))])))))))
        ;; a run that fixes the files it reads stops at the first one it cannot
        ;; read, for the reason `run-format' gives
        #:parallel? (not fix?)))))
@@ -1165,7 +1231,8 @@ knows better says so."
       #t)
     #f))
 
-(define* (lint-with-fixes config path source warnings dialect)
+(define* (lint-with-fixes config path source warnings dialect
+                          #:key (compiler? #f))
   "Apply the fixes in @var{warnings} to @var{source}, then lint once more.
 
 A second pass is the whole of the fix loop: after applying the fixes, what
@@ -1200,7 +1267,9 @@ at where it goes -- which is the one thing sift does not do."
       (when changed?
         (write-string-to path fixed)
         (emit-verbose config "applied fixes to ~a" path))
-      (call-with-values (lambda () (lint-text config fixed #:path path))
+      (call-with-values (lambda ()
+                         (lint-text config fixed #:path path
+                                    #:compiler? compiler?))
         (lambda (remaining dialect status)
           (report-warnings config remaining #:files 1)
           ;; A run that fixed everything it found is a clean run: what is left
@@ -1228,7 +1297,8 @@ at where it goes -- which is the one thing sift does not do."
                                  (document-status config files
                                                   #:stdin? (reads-stdin? state files)
                                                   #:label (or (assq-ref state 'label) (and (pair? files) (car files)))
-                                                  #:lint? #t #:formatting? #f)
+                                                  #:lint? #t #:formatting? #f
+                                                  #:compiler? (and (assq 'compiler state) #t))
                                  (run-lint config files state)))))))
 
 ;;; ===== ci =====
@@ -1257,7 +1327,8 @@ the tree it is judging is a CI job nobody trusts."
                                        (if (machine-format? (config-ref config 'format))
                                          (document-status config files
                                                           #:stdin? (or stdin? (null? files)) #:label label
-                                                          #:lint? #t #:formatting? #t)
+                                                          #:lint? #t #:formatting? #t
+                                                          #:compiler? (and (assq 'compiler state) #t))
                                          (let ((check-status (run-check config files #:stdin? stdin?
                                                                         #:label label))
                                                (lint-status (run-lint config files state)))
@@ -1447,13 +1518,19 @@ untrusted.  That is what this prints."
       (() (usage-error "explain needs a checker name"))
       ((name . _)
        (let ((checker (find-checker name)))
-         (if checker
-           (begin (explain-checker checker) 0)
-           (begin
+         (cond
+           [checker (begin (explain-checker checker) 0)]
+           ;; A pseudo rule is a finding with a name but no rule page; saying
+           ;; what it means is more useful than denying it exists.
+           [(pseudo-rule? name)
+            (format #t "NAME~%~a~%~%DESCRIPTION~%~a~%~%"
+                    name (pseudo-rule-description name))
+            0]
+           [else
              (format (current-error-port)
                      "sift: unknown checker `~a'; run `sift list-checkers' to see them all~%"
                      name)
-             2)))))))
+             2]))))))
 
 (define (command-version args)
   (format #t "sift ~a~%" sift-version)

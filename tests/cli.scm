@@ -715,6 +715,26 @@ has exactly one of, which is a question `assert-contains' cannot ask."
          (assert-status #:expect 2 #:got result)
          (assert-contains #:expect (caddr result) #:got "unknown checker")))
 
+     ;; A pseudo rule has a name and a meaning but no code and no rule page, so
+     ;; `explain' has to answer it some other way than "it does not exist".
+     (test "explain describes a finding that is not a rule"
+       (let ((result (run-sift '("explain" "compiler"))))
+         (assert-status #:expect 0 #:got result)
+         (assert-contains #:expect (cadr result) #:got "DESCRIPTION")
+         (assert-contains #:expect (cadr result)
+           #:got "the dialect's own compiler")))
+
+     ;; `--com' fits `--comment-align' and `--compiler'.  Picking one silently
+     ;; would reformat a file the caller never asked about, so the run names
+     ;; both candidates instead.
+     (test "an abbreviation that fits two options is refused by name"
+       (let ((result (run-sift '("format" "--com"
+                                 "tests/fixtures/scheme/community/input/messy.scm"))))
+         (assert-status #:expect 2 #:got result)
+         (assert-contains #:expect (caddr result) #:got "ambiguous")
+         (assert-contains #:expect (caddr result) #:got "--comment-align")
+         (assert-contains #:expect (caddr result) #:got "--compiler")))
+
      (test "config show prints the effective configuration"
        (let ((result (run-sift '("config" "show"))))
          (assert-status #:expect 0 #:got result)
@@ -726,13 +746,19 @@ has exactly one of, which is a question `assert-contains' cannot ask."
          (assert-status #:expect 0 #:got result)
          (assert-contains #:expect (cadr result) #:got "--line-length"))))
 
-   ;; The configuration a project can actually write in its own file.  These
-   ;; are the two settings the README documents in YAML, and a YAML reader can
-   ;; only give them if it reads a two-element list as a pair and an empty flow
-   ;; sequence as an empty list.  Both were unreadable: `indent-rules' was
-   ;; rejected as "not a list of pairs" however it was written, and `[]' became
-   ;; a list holding one empty string.
-     ;; ===== --compiler =====
+   ;; ===== --compiler =====
+   ;;
+   ;; A suite of its own: a run has to ask a compiler to answer these, and the
+   ;; tests above describe the rules alone.
+
+   (suite "--compiler"
+     #:concurrent? #f
+
+     ;; The compiler's findings reach every path a rule's own findings reach:
+     ;; the human report, the json and sarif documents, the severity threshold,
+     ;; the exclusion list and the suppression comments.  Each test states one
+     ;; of those, and each skips when `guild' is absent, as `tests/compiler.scm'
+     ;; does.
 
      (test "--compiler adds the compiler's findings to a lint run"
        (if (not (compiler-available? 'scheme))
@@ -741,23 +767,32 @@ has exactly one of, which is a question `assert-contains' cannot ask."
            (lambda (directory)
              (let ((source (string-append directory "/unbound.scm")))
                (spit source "(define (f x) (g x))\n(define (h) (f 1 2))\n")
-               (let ((result (run-sift (list "lint" "--compiler" source))))
+               ;; `--severity warning' is stated rather than inherited: this
+               ;; checkout's own sift.yaml raises the threshold, and a test that
+               ;; leaned on it would be stating a property of the repository's
+               ;; configuration instead of the flag's.
+               (let ((result (run-sift (list "lint" "--compiler"
+                                             "--severity" "warning" source))))
                  (assert-status #:expect 1 #:got result)
                  (assert-contains #:expect (cadr result) #:got "unbound variable")
-                 (assert-contains #:expect (cadr result) #:got "wrong number of arguments")))))))
+                 (assert-contains #:expect (cadr result)
+                                  #:got "wrong number of arguments")))))))
 
-     (test "without --compiler the same file passes the rules"
+     (test "without --compiler the rules alone say nothing about unbound names"
        (if (not (compiler-available? 'scheme))
          (assert-true #t #:name "guild is not installed; skipped")
          (with-temp-directory
            (lambda (directory)
              (let ((source (string-append directory "/unbound.scm")))
-               (spit source "(define (f x) (g x))\n(define (h) (f 1 2))\n")
-               ;; The rules do not build a name-resolution tree, so a file the
-               ;; compiler rejects is one they have nothing to say about.  That
-               ;; is the difference the flag exists to cross.
-               (let ((result (run-sift (list "lint" source))))
-                 (assert-status #:expect 0 #:got result)))))))
+               ;; This text earns no finding from the rules at any threshold:
+               ;; name resolution is the compiler's question, not theirs.  The
+               ;; names are spelled out because a single-letter name is a
+               ;; finding of its own and would state the wrong thing here.
+               (spit source "(define (helper value) (missing-fn value))\n")
+               (let ((result (run-sift (list "lint" "--severity" "info" source))))
+                 (assert-status #:expect 0 #:got result)
+                 (assert-equal #:expect 0
+                   #:got (occurrences "[compiler]" (cadr result)))))))))
 
      (test "--compiler says nothing about a file that compiles"
        (if (not (compiler-available? 'scheme))
@@ -770,6 +805,156 @@ has exactly one of, which is a question `assert-contains' cannot ask."
                  (assert-status #:expect 0 #:got result)
                  (assert-equal #:expect 0
                    #:got (occurrences "[compiler]" (cadr result)))))))))
+
+     ;; The format a pipeline consumes is the one a finding has to reach.  These
+     ;; two are the regression the review found: the findings were appended on
+     ;; the human path only, so a machine format answered `[]' with status 0.
+     (test "--compiler reaches the json document"
+       (if (not (compiler-available? 'scheme))
+         (assert-true #t #:name "guild is not installed; skipped")
+         (with-temp-directory
+           (lambda (directory)
+             (let ((source (string-append directory "/unbound.scm")))
+               (spit source "(define (f x) (g x))\n(define (h) (f 1 2))\n")
+               (let ((result (run-sift (list "lint" "--compiler"
+                                             "--severity" "warning"
+                                             "--format" "json" source))))
+                 (assert-status #:expect 1 #:got result)
+                 (assert-contains #:expect (cadr result)
+                                  #:got "\"checker\":\"compiler\"")
+                 (assert-contains #:expect (cadr result)
+                                  #:got "wrong number of arguments")))))))
+
+     (test "--compiler reaches the sarif document"
+       (if (not (compiler-available? 'scheme))
+         (assert-true #t #:name "guild is not installed; skipped")
+         (with-temp-directory
+           (lambda (directory)
+             (let ((source (string-append directory "/unbound.scm")))
+               (spit source "(define (f x) (g x))\n(define (h) (f 1 2))\n")
+               (let ((result (run-sift (list "lint" "--compiler"
+                                             "--severity" "warning"
+                                             "--format" "sarif" source))))
+                 (assert-status #:expect 1 #:got result)
+                 (assert-contains #:expect (cadr result)
+                                  #:got "\"ruleId\":\"compiler\"")
+                 ;; a pseudo rule has no rule page, so the document points at
+                 ;; the tool's home rather than at an anchor nobody wrote
+                 (assert-contains #:expect (cadr result)
+                                  #:got "https://github.com/jjba23/sift")))))))
+
+     (test "the severity threshold filters a compiler finding"
+       (if (not (compiler-available? 'scheme))
+         (assert-true #t #:name "guild is not installed; skipped")
+         (with-temp-directory
+           (lambda (directory)
+             (let ((source (string-append directory "/unbound.scm")))
+               (spit source "(define (f x) (g x))\n")
+               ;; every scheme compiler diagnostic is a warning, so a project
+               ;; that reports only errors does not fail on one
+               (let ((result (run-sift (list "lint" "--compiler"
+                                             "--severity" "error" source))))
+                 (assert-status #:expect 0 #:got result)
+                 (assert-equal #:expect 0
+                   #:got (occurrences "[compiler]" (cadr result)))))))))
+
+     (test "--exclude-checker compiler removes the compiler's findings"
+       (if (not (compiler-available? 'scheme))
+         (assert-true #t #:name "guild is not installed; skipped")
+         (with-temp-directory
+           (lambda (directory)
+             (let ((source (string-append directory "/unbound.scm")))
+               (spit source "(define (f x) (g x))\n")
+               (let ((result (run-sift (list "lint" "--compiler"
+                                             "--severity" "warning"
+                                             "--exclude-checker" "compiler"
+                                             source))))
+                 (assert-status #:expect 0 #:got result)
+                 (assert-equal #:expect 0
+                   #:got (occurrences "[compiler]" (cadr result)))))))))
+
+     (test "a suppression comment silences a compiler finding"
+       (if (not (compiler-available? 'scheme))
+         (assert-true #t #:name "guild is not installed; skipped")
+         (with-temp-directory
+           (lambda (directory)
+             (let ((source (string-append directory "/silenced.scm")))
+               (spit source (string-append
+                              ";; sift:disable-next-line compiler\n"
+                              "(define (f x) (g x))\n"))
+               (let ((result (run-sift (list "lint" "--compiler"
+                                             "--severity" "warning" source))))
+                 (assert-status #:expect 0 #:got result)
+                 (assert-equal #:expect 0
+                   #:got (occurrences "[compiler]" (cadr result)))))))))
+
+     (test "a compiler finding about stdin names <stdin>, not the compiler"
+       (if (not (compiler-available? 'scheme))
+         (assert-true #t #:name "guild is not installed; skipped")
+         (let ((result (run-sift (list "lint" "--compiler" "--stdin"
+                                       "--dialect" "scheme"
+                                       "--severity" "warning")
+                                 #:stdin "(define (f x) (g x))\n")))
+           (assert-status #:expect 1 #:got result)
+           (assert-contains #:expect (cadr result) #:got "<stdin>:")
+           (assert-equal #:expect 0
+             #:got (occurrences "guild:1:" (cadr result))))))
+
+     (test "the compiler is asked once per file"
+       (if (not (compiler-available? 'scheme))
+         (assert-true #t #:name "guild is not installed; skipped")
+         (with-temp-directory
+           (lambda (directory)
+             ;; A `guild' on PATH that logs each invocation and runs the real
+             ;; one: the count is the promise, and a shim is the only way to
+             ;; observe it from outside the process.
+             (let* ((shim-directory (string-append directory "/bin"))
+                    (log (string-append directory "/calls.log"))
+                    (real (search-path (string-split (getenv "PATH") #\:)
+                                       "guild"))
+                    (source (string-append directory "/unbound.scm"))
+                    (previous-path (getenv "PATH")))
+               (make-directories shim-directory)
+               (spit (string-append shim-directory "/guild")
+                     (format #f "#!/bin/sh\necho call >> ~a\nexec ~a \"$@\"\n"
+                             log real))
+               (chmod (string-append shim-directory "/guild") #o755)
+               (spit source "(define (f x) (g x))\n(define (h) (f 1 2))\n")
+               (dynamic-wind
+                 (lambda ()
+                   (setenv "PATH" (string-append shim-directory ":" previous-path)))
+                 (lambda ()
+                   (let ((result (run-sift (list "lint" "--compiler"
+                                                 "--severity" "warning" source))))
+                     (assert-status #:expect 1 #:got result)
+                     (assert-equal #:expect 1
+                       #:got (length (filter (lambda (line)
+                                               (not (string-null? line)))
+                                             (string-split (slurp log)
+                                                           #\newline))))))
+                 (lambda () (setenv "PATH" previous-path))))))))
+
+     (test "--fix --compiler reports what the compiler says about the fixed text"
+       (if (not (compiler-available? 'scheme))
+         (assert-true #t #:name "guild is not installed; skipped")
+         (with-temp-directory
+           (lambda (directory)
+             (let ((source (string-append directory "/fixable.scm")))
+               (spit source "(define (helper value) (missing-fn value))\n")
+               (let ((result (run-sift (list "lint" "--fix" "--compiler"
+                                             "--severity" "warning" source))))
+                 ;; the flag is not silently dropped: the finding survives the
+                 ;; fix, because no fix can rewrite an unbound name.
+                 (assert-status #:expect 1 #:got result)
+                 (assert-contains #:expect (cadr result)
+                                  #:got "missing-fn"))))))))
+
+   ;; The configuration a project can actually write in its own file.  These
+   ;; are the two settings the README documents in YAML, and a YAML reader can
+   ;; only give them if it reads a two-element list as a pair and an empty flow
+   ;; sequence as an empty list.  Both were unreadable: `indent-rules' was
+   ;; rejected as "not a list of pairs" however it was written, and `[]' became
+   ;; a list holding one empty string.
 
    (suite "project configuration"
      #:concurrent? #f
