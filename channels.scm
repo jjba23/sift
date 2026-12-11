@@ -19,9 +19,9 @@
        (url "https://github.com/jjba23/guix-jointhefreeworld")
        (branch "trunk")
        ;; The release this configuration is built against: the jointhefreeworld
-       ;; channel with guile-dokgen 0.23.8 and the rest of the collection at the
+       ;; channel with guile-dokgen 0.26.0 and the rest of the collection at the
        ;; same revision.
-       (commit "70e6935f3aeb6aeb0e9c5ee7672ff36466078af1")
+       (commit "475e182dfc82c3c3ecaaad809ce7c84d74cd9764")
        (introduction
         (make-channel-introduction
          "b0ac3f05075d7959860fc9e1db5871acddea3986"
