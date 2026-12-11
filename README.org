@@ -273,7 +273,7 @@ can be asked what it sees:
 
 #+begin_src shell
 $ sift doctor
-sift 1.46.0
+sift 1.46.1
   guile       3.0.11
   library     /home/joe/Hacking/sift/src
   rules       111
@@ -440,7 +440,7 @@ is copied beside the sources before the build.  The source format is
 ~sift_<version>.orig.tar.gz~: that is the release archive, renamed.
 
 #+begin_src shell
-version=1.46.0
+version=1.46.1
 curl -LO "https://github.com/jjba23/sift/archive/refs/tags/v$version.tar.gz"
 mv "v$version.tar.gz" "sift_$version.orig.tar.gz"
 mkdir "sift-$version"
@@ -467,7 +467,7 @@ project.  ~rpmbuild~ installs nothing of its own, so the spec's BuildRequires
 are installed first:
 
 #+begin_src shell
-version=1.46.0
+version=1.46.1
 curl -L -o "sift-$version.tar.gz" \
   "https://github.com/jjba23/sift/archive/refs/tags/v$version.tar.gz"
 cp packaging/opensuse/sift.spec .
@@ -995,7 +995,7 @@ name: sift
 on: [push, pull_request]
 jobs:
   sift:
-    uses: jjba23/sift/.github/workflows/sift.yml@v1.46.0
+    uses: jjba23/sift/.github/workflows/sift.yml@v1.46.1
 #+end_src
 
 It annotates the diff with what it found and uploads the SARIF document to code
@@ -1007,7 +1007,7 @@ that wants a store path.  The same repository publishes a composite action, for
 a job that wants sift as one step among its own:
 
 #+begin_src yaml
-- uses: jjba23/sift@v1.46.0
+- uses: jjba23/sift@v1.46.1
   with:
     paths: src/ tests/
     severity: warning
@@ -1057,7 +1057,7 @@ it needs:
 #+begin_src yaml
 repos:
   - repo: https://github.com/jjba23/sift
-    rev: v1.46.0
+    rev: v1.46.1
     hooks: [{id: sift-format}, {id: sift-lint}]
 #+end_src
 
