@@ -98,7 +98,13 @@ is read like the file beside it.  A file larger than @var{limit} characters,
 or one that cannot be read, is not a file this can answer about."
   (let ((text (if (compressed-path? path)
                 (decompressed-text path limit)
-                (false-if-exception (call-with-input-file path get-string-all)))))
+                (false-if-exception
+                 (call-with-input-file path
+                                       (lambda (port)
+                                         ;; a source file is UTF-8, whatever the process locale
+                                         ;; says; see `safe-read-file' in (sift cli)
+                                         (set-port-encoding! port "UTF-8")
+                                         (get-string-all port)))))))
     (and (string? text)
       (or (not limit) (< (string-length text) limit))
       text)))

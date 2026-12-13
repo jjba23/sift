@@ -77,6 +77,23 @@ has exactly one of, which is a question `assert-contains' cannot ask."
                 #:expect "(define (f x)\n  (+ x 1))\n"
                 #:got (slurp path)))))))
 
+     (test "format --write keeps the characters that are not ASCII"
+       ;; The process locale is C here, not UTF-8: the formatter reads and
+       ;; writes text, and a port that takes the process encoding turns the ©
+       ;; of a copyright line and a string literal into ??.  The launcher is
+       ;; asked under `env' so the encoding is a fact about this test and not
+       ;; about whichever locale the suite happens to run in.
+       (with-temp-directory
+         (lambda (directory)
+           (let ((path (string-append directory "/utf8.scm")))
+             (spit path ";; Copyright © 2026\n(define (f) \"π\")\n")
+             (assert-equal #:expect 0
+               #:got (system* "env" "LC_ALL=C"
+                              (string-append (test-root) "/bin/sift")
+                              "format" "--write" path))
+             (assert-contains #:expect (slurp path) #:got "©")
+             (assert-contains #:expect (slurp path) #:got "π")))))
+
      (test "format --write --sort puts the definitions in order"
        (with-temp-directory
          (lambda (directory)

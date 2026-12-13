@@ -540,9 +540,18 @@ that reads the same in every language."
     2))
 
 (define* (safe-read-file path)
-  "Read @var{path}; return @code{(values text #f)} or @code{(values #f status)}."
+  "Read @var{path}; return @code{(values text #f)} or @code{(values #f status)}.
+
+A source file is UTF-8 text, and the port says so by name: a Guile whose locale
+did not install otherwise takes the © of a copyright line for two bytes and
+writes it back as ??, which is a formatter changing what the program says."
   (catch #t
-         (lambda () (values (call-with-input-file path get-string-all) #f))
+         (lambda ()
+           (values (call-with-input-file path
+                                         (lambda (port)
+                                           (set-port-encoding! port "UTF-8")
+                                           (get-string-all port)))
+                   #f))
          (lambda (key . args) (values #f (unreadable-file path args)))))
 
 (define* (dialect-for config path source #:key (label #f))
@@ -620,8 +629,15 @@ delimiter goes, and sift does not guess."
              (unless (file-exists? path) (apply throw key args))))))
 
 (define (write-string-to path text)
+  "Write @var{text} to @var{path} as UTF-8.
+
+The reader in `safe-read-file' names its encoding, and this is the other half:
+a formatter that decoded a character correctly and wrote it back as ?? would
+still have changed the file."
   (call-with-output-file path
-                         (lambda (port) (display text port))))
+                         (lambda (port)
+                           (set-port-encoding! port "UTF-8")
+                           (display text port))))
 
 ;;; ===== format =====
 
