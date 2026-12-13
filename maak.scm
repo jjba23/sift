@@ -32,6 +32,7 @@
   ;; `scandir' is what the `diagrams' task walks resources/diagrams with.
   #:use-module (ice-9 ftw)
   #:use-module (ice-9 format)
+  #:use-module (ice-9 i18n)
   #:use-module (ice-9 regex)
   #:use-module (ice-9 string-fun)
   #:use-module (ice-9 textual-ports)
@@ -42,6 +43,15 @@
             install package-docker push-docker-latest push-docker-tag repl
             self-check test test-suite uninstall web web-check web-deploy
             web-serve version version-check sync-version release))
+
+;; The manual, the sources and the release notes are UTF-8.  Guile takes the
+;; process locale at startup, and a machine whose LANG it cannot install leaves
+;; the regex offsets and the ports it opens non-UTF-8: `maak release' then
+;; rewrites the © of a copyright line as ??, and a match that spans the line
+;; before it slices the wrong characters.  Ask for the environment's locale,
+;; then for C.UTF-8, and let the UTF-8 ports in the release helpers do the rest.
+(false-if-exception (setlocale LC_ALL ""))
+(false-if-exception (setlocale LC_ALL "C.UTF-8"))
 
 ;; ====== Maak file constants ======
 
@@ -1046,8 +1056,24 @@ over general advice, and the narrowest rule here wins over the broadest.
 ;; otherwise be what this ritual called.
 (define release-run (@ (maak maak) run))
 (define release-capture (@ (maak maak) capture))
-(define release-read (@ (maak maak) read-file))
-(define release-write (@ (maak maak) write-file))
+;; The release rewrites whole files, and Maak's reader and writer take the
+;; process encoding: a Guile whose locale did not install turns the © of a
+;; copyright line into ?? on the way back.  A release is text, so both ports
+;; are UTF-8 by name, whatever the machine's locale says.
+(define (release-read file)
+  "Return the UTF-8 text of FILE, or #f when it is not in the tree."
+  (and (file-exists? file)
+       (call-with-input-file file
+         (lambda (port)
+           (set-port-encoding! port "UTF-8")
+           (get-string-all port)))))
+(define (release-write file content)
+  "Write CONTENT to FILE as UTF-8, and return FILE."
+  (let ((port (open-file file "w")))
+    (set-port-encoding! port "UTF-8")
+    (display content port)
+    (close-port port))
+  file)
 (define release-move (@ (maak maak) mv))
 (define release-git (@ (maak maak) git))
 (define release-git-output (@ (maak maak) git-output))
