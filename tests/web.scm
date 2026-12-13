@@ -44,11 +44,11 @@
   ;; question of a different environment.
   (let loop ((dirs (string-split (or (getenv "PATH") "") #\:)))
     (if (null? dirs)
-        "guile"
-        (let ((candidate (string-append
-                          (if (string=? (car dirs) "") "." (car dirs))
-                          "/guile")))
-          (if (file-exists? candidate) candidate (loop (cdr dirs)))))))
+      "guile"
+      (let ((candidate (string-append
+                        (if (string=? (car dirs) "") "." (car dirs))
+                        "/guile")))
+        (if (file-exists? candidate) candidate (loop (cdr dirs)))))))
 
 (define (subprocess-command directory line out-file err-file)
   "Return a shell command that runs LINE from / with a private HOME and cache.
@@ -504,8 +504,8 @@ as the text of a value rather than as a value the reader has to know again."
                      read)))
       (when (not (zero? status))
         (let ((said (if (file-exists? err-file)
-                        (string-trim-both (slurp err-file))
-                        "")))
+                      (string-trim-both (slurp err-file))
+                      "")))
           (when (file-exists? out-file) (delete-file out-file))
           (when (file-exists? err-file) (delete-file err-file))
           (unless (getenv "SIFT_TEST_KEEP") (remove-tree directory))
@@ -558,8 +558,8 @@ exactly the bug that would reach a tab and no test."
                          (or answer "1")))
                      read)))
       (let ((said (if (file-exists? err-file)
-                      (string-trim-both (slurp err-file))
-                      "")))
+                    (string-trim-both (slurp err-file))
+                    "")))
         (assert-equal #:expect 0 #:got status
           #:name (if (zero? status)
                    "the stand-in loads and answers"
@@ -567,9 +567,9 @@ exactly the bug that would reach a tab and no test."
                            said)))
         (assert-true (and (zero? status) (file-exists? out-file))
           #:name (format #f "the stand-in wrote an answer (status ~a~a): ~a"
-                          status
-                          (if (file-exists? out-file) "" ", no file")
-                          said)))
+                         status
+                         (if (file-exists? out-file) "" ", no file")
+                         said)))
       ;; A failed run has no answer file; the assertions above say why, and a
       ;; `slurp' of nothing would replace them with a system error.
       (let ((answer (and (file-exists? out-file) (slurp out-file))))
