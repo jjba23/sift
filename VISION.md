@@ -40,14 +40,17 @@ What exists and is tested:
   the project defines is answered for by the standard library of all four
   dialects: the sources of the three that document their compiled names to a
   program, and the `collects` and `pkgs` Racket ships as source. The clients are
-  thin wrappers over it: `emacs/sift.el` for Flymake and Eglot, a Neovim setup, a
-  Vim plugin with a compiler, a VS Code extension, a pre-commit hook and two
-  GitHub Actions.
+  thin wrappers over it: `emacs/sift.el` for [Flymake](https://www.gnu.org/software/emacs/manual/html_node/flymake/)
+  and [Eglot](https://www.gnu.org/software/emacs/manual/html_node/eglot/), a
+  [Neovim](https://neovim.io/) setup, a [Vim](https://www.vim.org/) plugin with
+  a compiler, a [VS Code](https://code.visualstudio.com/) extension, a
+  [pre-commit](https://pre-commit.com/) hook and two GitHub Actions.
 - **A configuration file that is data**: `sift.yaml` or a trusted `sift.scm`,
   four layers from system to command line, an unknown key refused with its
   position, `sift config show --verbose` naming the layer that won.
 - **A browser build**: `web/` compiles the same reader, formatter and rules with
-  Guile Hoot, over a compatibility layer, with eight tests holding the dependency
+  [Guile Hoot](https://spritely.institute/hoot/), over a compatibility layer,
+  with eight tests holding the dependency
   one way so the tab's answers are byte for byte the command line's.
 
 What it does not do is documented as carefully. `docs/design.org` states six

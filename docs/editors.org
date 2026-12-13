@@ -21,13 +21,16 @@ speaks the three shapes an editor or a pipeline needs.
 Two conventions carry most of the weight: =--stdin= together with =--label=
 checks an unsaved buffer under the name it should carry in the diagnostics,
 and =--dialect= names the dialect of a file that is new or has no extension.
+The tools each integration talks to -- Emacs, Neovim, Vim, VS Code, dprint,
+pre-commit -- are linked in [[file:tooling.org][tooling.org]].
 
 * Emacs
 :PROPERTIES:
 :CUSTOM_ID: emacs
 :END:
 
-=emacs/sift.el= is the complete integration: a Flymake backend, code actions,
+=emacs/sift.el= is the complete integration: a
+[[https://www.gnu.org/software/emacs/manual/html_node/flymake/][Flymake]] backend, code actions,
 and a minor mode.  Both entry points, every setting, and the one place where
 Emacs knows more than sift does are set out in
 [[file:emacs.org][docs/emacs.org]]; the minimal configuration is
@@ -64,7 +67,8 @@ The package itself is optional; =compile= suffices:
 :CUSTOM_ID: eglot
 :END:
 
-sift implements the Language Server Protocol, so Eglot can act as its
+sift implements the Language Server Protocol, so
+[[https://www.gnu.org/software/emacs/manual/html_node/eglot/][Eglot]] can act as its
 client: ~sift lsp~ is a server over standard input and output that publishes
 the findings, answers `textDocument/codeAction' with sift's own fixes, and
 formats the buffer.  Code actions are the reason to prefer it:
@@ -245,7 +249,7 @@ The package itself is optional; =compile= suffices:
 :CUSTOM_ID: neovim
 :END:
 
-Neovim implements the same protocol, so the integration is a `vim.lsp`
+[[https://neovim.io/][Neovim]] implements the same protocol, so the integration is a `vim.lsp`
 configuration and no plugin.  A complete configuration, to be copied or
 required from `init.lua`, is
 [[file:../editors/vim/neovim.lua][~editors/vim/neovim.lua~]].
@@ -310,7 +314,7 @@ together with the frames that return.
 :CUSTOM_ID: vim
 :END:
 
-Vim carries no language client of its own, so the plugin in
+[[https://www.vim.org/][Vim]] carries no language client of its own, so the plugin in
 [[file:../editors/vim][~editors/vim/~]] invokes the program.
 Copying the directory into `~/.vim`, or pointing a plugin manager at it,
 makes the commands available in the Lisp filetypes:
@@ -357,7 +361,7 @@ endif
 :CUSTOM_ID: vscode
 :END:
 
-The extension in [[file:../editors/vscode][~editors/vscode/~]] is a pipe:
+The [[https://code.visualstudio.com/][Visual Studio Code]] extension in [[file:../editors/vscode][~editors/vscode/~]] is a pipe:
 diagnostics come from ~sift lint --format=json~, quickfixes from ~sift fix~
 restricted to the rule that fired, and formatting from ~sift format~.  It has
 no dependencies and no build step, so packaging it takes one command:
@@ -429,7 +433,7 @@ sift ci src/ tests/
 
 ** The reusable workflow
 
-A repository that wants sift in its pipeline writes one file and receives both
+A repository on [[https://docs.github.com/en/actions][GitHub Actions]] writes one file and receives both
 halves of the answer: annotations on the lines of the pull request, and a
 SARIF document in the Security tab.
 

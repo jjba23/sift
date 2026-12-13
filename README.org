@@ -40,7 +40,8 @@ it rather than from the extension of the file it is in.
 
 [[file:assets/sift-web.png]]
 
-Install it with ~guix install sift~, ~nix run~, Homebrew ([[file:docs/installation.org::#install-homebrew][a tap in this
+Install it with ~guix install sift~ from [[https://guix.gnu.org/][Guix]], ~nix run~ from
+[[https://nixos.org/][Nix]], [[https://brew.sh/][Homebrew]] ([[file:docs/installation.org::#install-homebrew][a tap in this
 repository]]), the package your distribution's own recipe in
 [[file:packaging/][packaging/]] builds, or [[file:docs/tutorial.org::#quick-start][clone the repository]] and run ~./bin/sift
 version~.  The implementation is Guile 3.0 and the standard library, with no C
@@ -354,11 +355,11 @@ details and the recipes, and the ready-made ones live in the repository:
 
 | Editor        | What to use                                                                                               |
 |---------------+-----------------------------------------------------------------------------------------------------------|
-| Neovim        | ~editors/vim/neovim.lua~ — a ~vim.lsp.start~ setup, no plugin                                             |
-| Vim           | ~editors/vim/~ — ~:SiftLint~, ~:SiftFormat~, ~:SiftFix~, ~:SiftExplain~, and ~:compiler sift~ for ~:make~ |
-| VS Code       | ~editors/vscode/~ — an extension with no build step and no dependencies                                   |
-| Emacs         | ~emacs/sift.el~ — Flymake, or Eglot for code actions                                                      |
-| Helix         | formatting on save through ~sift format --stdin~, and the linter in the pipeline                          |
+| [[https://neovim.io/][Neovim]]        | ~editors/vim/neovim.lua~ — a ~vim.lsp.start~ setup, no plugin                                             |
+| [[https://www.vim.org/][Vim]]           | ~editors/vim/~ — ~:SiftLint~, ~:SiftFormat~, ~:SiftFix~, ~:SiftExplain~, and ~:compiler sift~ for ~:make~ |
+| [[https://code.visualstudio.com/][VS Code]]       | ~editors/vscode/~ — an extension with no build step and no dependencies                                   |
+| [[https://www.gnu.org/software/emacs/][Emacs]]         | ~emacs/sift.el~ — Flymake, or Eglot for code actions                                                      |
+| [[https://helix-editor.com/][Helix]]         | formatting on save through ~sift format --stdin~, and the linter in the pipeline                          |
 | the browser   | [[file:docs/web.org][docs/web.org]] — sift compiled to WebAssembly, so the buffer never leaves the tab; it is live at [[https://jointhefreeworld.org/sift/]] |
 | anything else | ~--format=json~, ~--format=github~, or ~sift lsp~                                                         |
 
@@ -416,6 +417,21 @@ document for code scanning, and ~--format=null~ nothing at all for a script
 that wants only the status.  The reusable workflow, the composite action, the
 pre-commit hook, dprint and the severity threshold a project chooses are in
 [[file:docs/editors.org][docs/editors.org]].
+
+** Lint budgets
+:PROPERTIES:
+:CUSTOM_ID: budgets
+:END:
+
+A tree with a backlog needs a number, not a switch.  A budget is a table of
+warning-level findings per rule, checked in beside the build: count them from
+~sift lint --severity warning --format=json~, fail when a row grows, and let the
+table only go down.  A rule with no row has a budget of zero, so a new finding
+is a decision rather than a surprise.
+
+[[file:docs/budgets.org][docs/budgets.org]] is the page: the reference task, the ~sift.yaml~ a team keeps
+in version control, the pipeline that asks for the table, and the review that
+keeps it honest.
 
 * With AI agents, and the people who review them
 :PROPERTIES:
@@ -640,6 +656,10 @@ useful bug report there is.
 - [[file:docs/agents.org][docs/agents.org]] — the loop an agent runs, what a checker can and cannot
   verify, and the pinned Guix and Nix toolchains that make the answer
   reproducible.
+- [[file:docs/budgets.org][docs/budgets.org]] — a budget for the findings a tree carries, the
+  ~sift.yaml~ a team standardises on, and the pipeline that runs both.
+- [[file:docs/tooling.org][docs/tooling.org]] — the tools sift reads, feeds and ships through, each with
+  its own documentation: languages, editors, forges, packagers and formats.
 - [[file:docs/style.org][docs/style.org]] — the style, the choices behind it, why each one is
   idiomatic Lisp, and [[file:docs/style.org::#riastradh][which of Riastradh's rules sift keeps]].
 - [[file:docs/rules.org][docs/rules.org]] — every rule, with its code, in a document generated from

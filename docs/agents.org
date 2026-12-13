@@ -286,7 +286,7 @@ would have run.  [[file:../CONTRIBUTING.md][CONTRIBUTING.md]] is the short versi
 
 The answer is a function of the text, the dialect and the rule set.  The rules
 are in the source; the interpreter is not.  sift is Scheme loaded by whichever
-Guile is present, so a toolchain that is pinned is part of the answer being
+[[https://www.gnu.org/software/guile/][Guile]] is present, so a toolchain that is pinned is part of the answer being
 pinned.  ~sift doctor~ reports exactly what a run is: the Guile it loaded, the
 library, the number of rules, the dialects, and the configuration layer that
 won.
@@ -303,11 +303,11 @@ guix time-machine --channels=channels.scm -- shell -f guix.scm -- sift version
 guix time-machine --channels=channels.scm -- shell -m manifest.scm
 #+end_src
 
-Three files, three jobs.  ~guix.scm~ is the package, built from the checkout,
-with Guile as its only runtime input.  ~channels.scm~ pins the Guix commit and
-the jointhefreeworld channel commit.  ~manifest.scm~ is the development
-environment, and it pins the test framework to the release the suite is written
-against rather than to whatever the channel happens to carry.
+Three files, three jobs.  [[https://guix.gnu.org/][Guix]]'s ~guix.scm~ is the package, built
+from the checkout, with Guile as its only runtime input.  ~channels.scm~ pins
+the Guix commit and the jointhefreeworld channel commit.  ~manifest.scm~ is the
+development environment, and it pins the test framework to the release the suite
+is written against rather than to whatever the channel happens to carry.
 
 ~guix shell -f guix.scm~ builds with the Guix you have.  The project's own gates
 use the pinned one: ~maak test~, ~maak check~ and the release all go through
@@ -332,9 +332,9 @@ nix build .#docker                      # a loadable image, on Linux
 nix run "git+https://github.com/jjba23/sift?rev=$(git rev-parse HEAD)" -- version
 #+end_src
 
-~flake.lock~ pins nixpkgs; ~default.nix~ is the derivation, and it reads the
-version from ~src/sift/records.scm~ rather than restating it, so a second
-expression cannot drift.  Its own check is the cheapest end-to-end test there
+[[https://nixos.org/][Nix]]'s ~flake.lock~ pins nixpkgs; ~default.nix~ is the derivation,
+and it reads the version from ~src/sift/records.scm~ rather than restating it,
+so a second expression cannot drift.  Its own check is the cheapest end-to-end test there
 is: ~./bin/sift version~ and ~./bin/sift check src/sift/records.scm~.  The flake
 exposes the package, the app, the development shell, the checks and the Docker
 image, on Linux and macOS -- the image is the one output that is Linux only,
@@ -354,20 +354,22 @@ docker build --tag sift .                                  # or podman build
 docker run --rm --volume "$PWD:/src" sift ci .
 #+end_src
 
-The image holds Guile, the library and the launcher, and nothing else: there is
-no build step inside it, because a Scheme program has none.  The entry point is
-sift and the working directory is ~/src~, so the arguments after the image are
-sift's arguments and a mounted tree is the tree it reads.  ~nix build .#docker~
-writes the same image without an engine, as a tarball ~docker load~ accepts.
+The [[https://www.docker.com/][Docker]] image holds Guile, the library and the launcher, and nothing
+else: there is no build step inside it, because a Scheme program has none.  The
+entry point is sift and the working directory is ~/src~, so the arguments after
+the image are sift's arguments and a mounted tree is the tree it reads.
+~nix build .#docker~ writes the same image without an engine, as a tarball
+~docker load~ accepts.
 
 The other routes exist for the machine that has neither Guix nor Nix.  The
-Homebrew tap in this repository is a formula that pins the release archive and
+[[https://brew.sh/][Homebrew]] tap in this repository is a formula that pins the release archive and
 its ~sha256~ and points the launcher at the Guile it installed.  The recipes in
 [[file:../packaging/][packaging/]] build the release archive the way each distribution builds a package:
-Debian's with ~dpkg-buildpackage~, openSUSE's with ~rpmbuild~ or ~osc~, Void's
-with ~xbps-src~.  Each installs the modules, the byte-compiled copies Guile
-loads instead of compiling them, the launcher, the guide and the manual page.
-[[file:installation.org][installation.org]] has every command.
+[[https://www.debian.org/][Debian]]'s with ~dpkg-buildpackage~,
+[[https://www.opensuse.org/][openSUSE]]'s with ~rpmbuild~ or ~osc~,
+[[https://voidlinux.org/][Void Linux]]'s with ~xbps-src~.  Each installs the modules, the
+byte-compiled copies Guile loads instead of compiling them, the launcher, the
+guide and the manual page.  [[file:installation.org][installation.org]] has every command.
 
 The point for an agent is not that the package manager is fashionable.  It is
 that a command run in a pinned shell, a command run in CI and a command a person
@@ -390,5 +392,7 @@ linter answer from the file alone either way.
   dprint.
 - [[file:design.org][design.org]] -- the propositions, and the refusals that follow from them.
 - [[file:installation.org][installation.org]] -- every way sift arrives, and how each is verified.
+- [[file:tooling.org][tooling.org]] -- the editors, runtimes and packagers, each with its own
+  documentation.
 
 Back to the [[file:../README.org][README]].

@@ -1,0 +1,129 @@
+# SPDX-License-Identifier: MIT
+;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
+
+#+title: sift, and the tools around it
+#+author: Josep Bigorra
+#+email: jjbigorra@gmail.com
+#+options: toc:2 num:nil
+#+language: en
+
+sift is one program.  Everything it reads, formats, annotates, packages or is
+read by belongs to somebody else, and this page is the index: what each tool is,
+what sift does with it, and where its own documentation lives.  A page that
+names a tool without a link is a page that assumes the reader already knows it.
+
+* The languages and their reports
+:PROPERTIES:
+:CUSTOM_ID: languages
+:END:
+
+- [[https://small.r7rs.org/][R7RS-small]] -- the report Scheme is read against, and the subset the browser
+  build's compatibility layer is written in.
+- [[https://docs.racket-lang.org/reference/][The Racket Reference]] -- the language a ~#lang~ line opens.
+- [[https://www.lispworks.com/documentation/HyperSpec/Front/index.htm][The Common Lisp HyperSpec]] -- the standard behind the package prefixes,
+  ~LOOP~ and the docstring conventions sift preserves.
+- [[https://www.gnu.org/software/emacs/manual/html_node/elisp/][The Emacs Lisp manual]] -- the language, and the byte compiler's warnings the
+  Emacs rules restate; its
+  [[https://www.gnu.org/software/emacs/manual/html_node/elisp/Documentation-Tips.html][docstring tips]]
+  are the source of the docstring rules.
+- [[https://srfi.schemers.org/srfi-13/][SRFI 13]] -- the string library the command line takes from Guile and the
+  browser build provides through a stand-in of its own.
+- [[http://mumble.net/~campbell/scheme/style.txt][Riastradh's Lisp Style Rules]] -- the most compact argument for the style
+  sift enforces; [[file:style.org::#riastradh][which of its rules sift keeps]] is in the style page.
+- [[https://google.github.io/styleguide/lispguide.xml][Google's Common Lisp style guide]] -- the community style applied to Common
+  Lisp.
+
+* The implementations
+:PROPERTIES:
+:CUSTOM_ID: implementations
+:END:
+
+- [[https://www.gnu.org/software/guile/][GNU Guile]] -- the implementation sift is written in and the one its reader
+  knows most closely; [[https://www.gnu.org/software/guile/manual/][the Guile manual]] is the reference.
+- [[https://racket-lang.org/][Racket]] -- the fourth dialect; Racket's installed sources are indexed for
+  navigation.
+- [[https://www.sbcl.org/][SBCL]] -- one of the Common Lisp compilers sift can ask for a second opinion;
+  ~clisp~, ~ecl~ and ~ccl~ are detected too.
+- [[https://www.gnu.org/software/emacs/][GNU Emacs]] -- the editor the Emacs package runs in, and the compiler the
+  Emacs Lisp rules describe.
+- [[https://spritely.institute/hoot/][Guile Hoot]] -- the compiler that puts the formatter and the linter in a
+  browser tab; see [[file:web.org][the browser page]].
+
+* Editors and the protocol
+:PROPERTIES:
+:CUSTOM_ID: editors
+:END:
+
+- [[https://www.gnu.org/software/emacs/manual/html_node/eglot/][Eglot]] -- Emacs's language server client; ~sift lsp~ is one of its servers.
+- [[https://www.gnu.org/software/emacs/manual/html_node/flymake/][Flymake]] -- Emacs's on-the-fly checker, which the package feeds with ~sift
+  lint --stdin --format=json~.
+- [[https://neovim.io/][Neovim]] -- the repository carries a ~vim.lsp.start~ setup, with no plugin.
+- [[https://www.vim.org/][Vim]] -- the plugin, the commands and the ~:compiler sift~ definition.
+- [[https://code.visualstudio.com/][Visual Studio Code]] -- the extension, built without a bundler and without a
+  dependency.
+- [[https://helix-editor.com/][Helix]] -- formatting on save through ~sift format --stdin~.
+- [[https://microsoft.github.io/language-server-protocol/][The Language Server Protocol]] -- the specification ~sift lsp~ implements,
+  and the source of the refusals it is allowed to make.
+
+* Pipelines, hooks and formats
+:PROPERTIES:
+:CUSTOM_ID: pipelines
+:END:
+
+- [[https://docs.github.com/en/actions][GitHub Actions]] -- the reusable workflow and the composite action, and the
+  annotations ~--format=github~ writes.
+- [[https://docs.github.com/en/code-security/code-scanning][GitHub code scanning]] -- the service that reads the SARIF document
+  ~--format=sarif~ writes, and turns a finding into an alert.
+- [[https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html][SARIF 2.1.0]] -- the format of that document.
+- [[https://pre-commit.com/][pre-commit]] -- the framework ~.pre-commit-hooks.yaml~ plugs into; ~sift
+  install-hooks~ writes a plain git hook for projects that do not use it.
+- [[https://dprint.dev/][dprint]] -- the formatter that runs sift as a process plugin, through the exec
+  plugin; see [[file:editors.org::#dprint][the dprint chapter]].
+- [[https://git-scm.com/][Git]] -- the hook, the file rename the language server keeps in step, and the
+  history a finding is reviewed in.
+- [[https://codeberg.org/][Codeberg]] -- where the test framework lives, and one of the forges a patch
+  can arrive from.
+
+* Packaging and reproducible tooling
+:PROPERTIES:
+:CUSTOM_ID: packaging
+:END:
+
+- [[https://guix.gnu.org/][GNU Guix]] -- the channel that carries sift, [[file:../channels.scm][the pinned channels]], and the
+  ~guix time-machine~ shell the project's own gates run in.
+- [[https://nixos.org/][Nix]] -- [[file:../flake.nix][the flake]] and [[file:../default.nix][the derivation]], with a lock file that pins nixpkgs.
+- [[https://brew.sh/][Homebrew]] -- the tap in this repository, for macOS.
+- [[https://www.docker.com/][Docker]] and [[https://podman.io/][Podman]] -- the image, and the engine the ~maak~ tasks use when
+  either is installed.
+- [[https://www.debian.org/][Debian]], [[https://www.opensuse.org/][openSUSE]] and [[https://voidlinux.org/][Void Linux]] -- the recipes in
+  [[file:../packaging/][packaging/]].
+- [[https://www.gnu.org/software/make/][GNU Make]] -- the ~Makefile~ a project wraps the budget task in.
+- [[https://curl.se/][curl]], [[https://www.gnu.org/software/tar/][GNU tar]] and [[https://www.gnu.org/software/gzip/][gzip]] -- fetching, unpacking and reading a
+  standard-library source the language server was asked for.
+- [[https://nodejs.org/][Node.js]] -- runs the VS Code tests and the Mermaid renderer, and nothing at
+  run time.
+
+* Documentation and the project's own tools
+:PROPERTIES:
+:CUSTOM_ID: docs
+:END:
+
+- [[https://codeberg.org/jjba23/veritas][Veritas]] -- the test framework the library and the benchmarks run under.
+- [[https://www.gnu.org/software/texinfo/][Texinfo]] -- the API reference dokgen writes, and ~texi2any~ renders.
+- [[https://mermaid.js.org/][Mermaid]] -- the diagrams in [[file:diagrams.md][diagrams.md]].
+- [[https://orgmode.org/][Org mode]] -- the format of every page in this directory, and of the README.
+- [[https://github.com/jjba23/guix-jointhefreeworld][the jointhefreeworld channel]] -- the Guix channel that carries sift, and
+  dokgen beside it.
+- [[https://github.com/jjba23/nix-jointhefreeworld][the nix-jointhefreeworld flake]] -- the same package, built from this
+  repository's derivation.
+
+* Projects that use sift
+:PROPERTIES:
+:CUSTOM_ID: users
+:END:
+
+- [[https://github.com/jjba23/heks-linux][heks-linux]] -- a distribution that formats and lints itself with sift, and
+  whose ~maak lint~ is the worked example of
+  [[file:budgets.org][a lint budget]].
+
+Back to the [[file:../README.org][README]].

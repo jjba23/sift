@@ -17,12 +17,12 @@ and only for the editor half.
 
 | What                                             | Needed for                                  | Version |
 |--------------------------------------------------+---------------------------------------------+---------|
-| Guile                                            | the whole tool, at run time                 | 3.0+    |
-| `gzip`                                           | reading a compressed source in navigation   | any     |
-| `curl`, `tar`                                    | fetching a source archive named in `stdlib` | any     |
-| Emacs                                            | the Emacs package in ~emacs/sift.el~        | 28.1+   |
-| Guix, Nix, Homebrew or a recipe in packaging/    | installing as the distribution does         | any     |
-| Vim and Node                                     | running the Vim and VS Code tests only      | any     |
+| [[https://www.gnu.org/software/guile/][Guile]]    | the whole tool, at run time                 | 3.0+    |
+| [[https://www.gnu.org/software/gzip/][gzip]]      | reading a compressed source in navigation   | any     |
+| [[https://curl.se/][curl]], [[https://www.gnu.org/software/tar/][tar]] | fetching a source archive named in `stdlib` | any     |
+| [[https://www.gnu.org/software/emacs/][Emacs]]    | the Emacs package in ~emacs/sift.el~        | 28.1+   |
+| [[https://guix.gnu.org/][Guix]], [[https://nixos.org/][Nix]], [[https://brew.sh/][Homebrew]] or a recipe in [[file:../packaging/][packaging/]] | installing as the distribution does | any |
+| [[https://www.vim.org/][Vim]] and [[https://nodejs.org/][Node]] | running the Vim and VS Code tests only      | any     |
 | [[https://codeberg.org/jjba23/veritas][Veritas]] | running the test suite only                 | dev     |
 
 The language server asks whichever of ~guild~, ~emacs~ and ~sbcl~ is installed
@@ -96,7 +96,7 @@ and each recipe installs into the directory that distribution's Guile reads.
 :CUSTOM_ID: install-debian
 :END:
 
-~packaging/debian~ is a Debian directory the way a source tree keeps one, so it
+~packaging/debian~ is a [[https://www.debian.org/][Debian]] directory the way a source tree keeps one, so it
 is copied beside the sources before the build.  The source format is
 ~3.0 (quilt)~, which wants the upstream archive beside the tree as
 ~sift_<version>.orig.tar.gz~: that is the release archive, renamed.
@@ -123,7 +123,7 @@ dependency and not a runtime one: the package depends on ~guile-3.0~ alone, and
 :CUSTOM_ID: install-opensuse
 :END:
 
-The spec is one file.  Put the release archive beside it as
+The [[https://www.opensuse.org/][openSUSE]] spec is one file.  Put the release archive beside it as
 ~sift-<version>.tar.gz~ and build, which is what ~osc~ does with a package in a
 project.  ~rpmbuild~ installs nothing of its own, so the spec's BuildRequires
 are installed first:
@@ -147,7 +147,7 @@ project calls itself.
 :CUSTOM_ID: install-void
 :END:
 
-The template is the file ~xbps-src~ reads as ~srcpkgs/sift/template~; it needs
+The [[https://voidlinux.org/][Void Linux]] template is the file ~xbps-src~ reads as ~srcpkgs/sift/template~; it needs
 no local archive, because its ~distfiles~ names the release.  Building it is the
 Void handbook's ~xbps-src pkg~:
 
@@ -168,7 +168,7 @@ something the formatter loads.
 :CUSTOM_ID: install-homebrew
 :END:
 
-This repository is a tap, so macOS gets sift from the formula it carries:
+This repository is a [[https://brew.sh/][Homebrew]] tap, so macOS gets sift from the formula it carries:
 
 #+begin_src shell
 brew tap jjba23/sift https://github.com/jjba23/sift
@@ -194,7 +194,7 @@ the ~sha256~ of the new archive is written afterwards, from the published tag;
 :CUSTOM_ID: install-guix
 :END:
 
-From a checkout, the shell command builds the package it ships:
+From a checkout, the [[https://guix.gnu.org/][Guix]] shell command builds the package it ships:
 
 #+begin_src shell
 guix shell -f guix.scm -- sift version
@@ -218,7 +218,7 @@ framework.
 :CUSTOM_ID: install-nix
 :END:
 
-The repository carries its own derivation, so Nix does not need a second
+The repository carries its own derivation, so [[https://nixos.org/][Nix]] does not need a second
 expression to build it:
 
 #+begin_src shell
@@ -257,7 +257,7 @@ nix run git+https://github.com/jjba23/nix-jointhefreeworld#sift -- version
 
 The image holds Debian's Guile, the library and the launcher, and nothing else:
 there is no build step inside it, because a Scheme program has none.  Build it
-from the checkout, or pull it:
+from the checkout with [[https://www.docker.com/][Docker]] or [[https://podman.io/][Podman]], or pull it:
 
 #+begin_src shell
 docker build --tag sift .                  # or: podman build --tag sift .

@@ -17,8 +17,9 @@ Every gate listed here is a gate the release runs.
 :END:
 
 No part of the project is tested with a bespoke harness: the library runs
-under Veritas, the Emacs package under ERT, the editors under the framework
-each one ships, and none of those suites is a smoke test.
+under [[https://codeberg.org/jjba23/veritas][Veritas]], the Emacs package under
+[[https://www.gnu.org/software/emacs/manual/html_node/ert/][ERT]], the editors
+under the framework each one ships, and none of those suites is a smoke test.
 
 The library is tested with [[https://codeberg.org/jjba23/veritas][Veritas]], and with nothing else: no ~srfi-64~,
 no ad-hoc assertion macro anywhere in the tree.  Veritas is expected at
@@ -141,7 +142,8 @@ Two jobs, because a gate and a deployment are two different questions:
   runs: an optimization pass that miscompiles it produces something that
   loads and then dies on the first request that reaches the bad code.
   ~maak web-check~ compiles ~web/probe.scm~ with the build's own flags, runs
-  it in Hoot's own virtual machine, and asks the facade every operation the
+  it in [[https://spritely.institute/hoot/][Hoot]]'s own virtual machine, and asks
+  the facade every operation the
   protocol has.  It is a gate rather than a Veritas suite because it needs a
   toolchain that is not Guile's.
 - *deploy* publishes what the site serves -- the browser build and the API
@@ -250,6 +252,8 @@ docs/                style.org (the reasoning), rules.org (generated),
                     installation.org (every way it arrives),
                     tutorial.org (a first session),
                     agents.org (AI, agents and reproducible tooling),
+                    budgets.org (lint budgets and the team standard),
+                    tooling.org (the tools around sift, with links),
                     web.org (the browser build),
                     contributing.org (adding a rule or a dialect),
                     development.org (this page)

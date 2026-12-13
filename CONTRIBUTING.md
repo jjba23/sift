@@ -26,9 +26,9 @@ cd sift
 maak test                   # three minutes; it should be green before you change anything
 ```
 
-There is nothing to build — sift is Guile source and a POSIX shell launcher —
-so a checkout is an installation, and the first test run is also the first
-compile.
+There is nothing to build — sift is [Guile](https://www.gnu.org/software/guile/)
+source and a POSIX shell launcher — so a checkout is an installation, and the
+first test run is also the first compile.
 
 ## Where things are
 

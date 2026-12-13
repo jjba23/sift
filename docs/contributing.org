@@ -20,7 +20,8 @@ ground from the other side: how the project is built, tested and released.
 :END:
 
 There is nothing to build.  sift is Scheme source and a shell launcher, the
-suite runs under Guile, and a checkout is a working installation:
+suite runs under [[https://www.gnu.org/software/guile/][Guile]], and a checkout is a
+working installation:
 
 #+begin_src shell
 git clone https://github.com/jjba23/sift.git

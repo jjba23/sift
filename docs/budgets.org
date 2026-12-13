@@ -1,0 +1,354 @@
+# SPDX-License-Identifier: MIT
+;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
+
+#+title: sift, as a budget
+#+author: Josep Bigorra
+#+email: jjbigorra@gmail.com
+#+options: toc:2 num:nil
+#+language: en
+
+A tree with a backlog has three bad answers: turn the linter off, suppress
+everything, or leave a red pipeline nobody reads.  A budget is the fourth.  It
+is a checked-in table of the findings the tree carries today, a gate that fails
+when one of them grows, and a ratchet that only goes down.
+
+The pattern comes from [[https://github.com/jjba23/heks-linux][heks-linux]],
+whose ~maak lint~ counts warning-level ~sift~ findings per rule and compares
+them with a table where every row is zero.  This page is the general form: the
+standard a team keeps in ~sift.yaml~, the task that counts, the pipeline that
+runs it, and the review that keeps it honest.
+
+* The standard is a file
+:PROPERTIES:
+:CUSTOM_ID: standard
+:END:
+
+A team that argues about style in review is a team paying for the same argument
+twice.  sift moves the argument into ~sift.yaml~, which is data, validated
+against a schema and read in four layers from system to command line.  The
+project file is the one the team owns; a clone, an editor and a pipeline read
+the same file, and ~sift config show --verbose~ names the layer that won.
+
+#+begin_src yaml
+# sift.yaml -- the team's standard, in version control
+severity: warning          # the pipeline fails on warnings, not suggestions
+style: community           # trailing closers; "dangling" puts them on a line
+brackets: square           # a Scheme clause list is written [like this]
+line-length: 90
+indent: 2
+single-letter-names: [i, j, k]
+file-filter: ["src/**", "tests/**", "!src/generated/**"]
+
+# the built-in budgets: a form over these limits is a finding
+max-definition-depth: 6
+max-cognitive-complexity: 15
+max-cyclomatic-complexity: 10
+#+end_src
+
+The full list, with defaults and the flags that override them, is in
+[[file:configuration.org::#settings][the settings page]].
+
+** What a project decides, and what it does not
+:PROPERTIES:
+:CUSTOM_ID: floor
+:END:
+
+A project chooses the *floor* it reads findings at, not each rule's severity.
+Rule severities belong to the rules, which is what makes a finding's code mean
+the same thing in every repository; ~severity~ decides the smallest one the run
+reports and the pipeline fails on.
+
+That matters for the built-in budgets.  ~nesting-depth~ is a warning;
+~cognitive-complexity~ and ~cyclomatic-complexity~ are suggestions, so a team
+with ~severity: warning~ sees them but does not fail on them.  A team that wants
+the complexity budget enforced has two honest options: read at ~severity: info~,
+which puts every suggestion in the pipeline, or count those rules in the budget
+task at the floor where they are reported.  What it cannot do is retune one
+rule's severity and leave the rest; a rule that could be two severities in two
+projects would make a review comment impossible to look up.
+
+The other built-in budgets are six settings: ~line-length~,
+~single-letter-names~, ~max-positional~, ~max-definition-depth~,
+~max-cognitive-complexity~ and ~max-cyclomatic-complexity~.  They are settings
+because they move with the kind of program, not with a house style: a tree that
+is all one shape sets them once and stops arguing with its linter.
+
+* The budget is a table
+:PROPERTIES:
+:CUSTOM_ID: table
+:END:
+
+A budget names a rule and the number of findings the tree may carry for it.  The
+table lives beside the build -- in ~maak.scm~, a ~Makefile~, or a script -- so a
+change to it is a diff a reviewer sees.
+
+| Rule                | Findings allowed |
+|---------------------+------------------|
+| ~line-length~       | 2                |
+| ~negated-if~        | 0                |
+| everything else     | 0                |
+
+Three rules make it a gate rather than a number.
+
+- *A rule with no row has a budget of zero.*  A rule sift adds tomorrow lands in
+  that case, so an upgrade that raises a new warning is a red pipeline on the
+  upgrade commit if the rule fires in the tree, rather than a finding nobody
+  notices.
+- *The counts are read from the output, not from the exit status.*  A pipeline
+  that treats "the linter crashed" as "the linter found nothing" is a gate a
+  broken linter can satisfy.
+- *Errors always fail.*  The budget is for warnings; an error-level finding is
+  not spent against a warning row.
+
+The direction is one way.  Paying a row down is a commit that lowers the number
+and fixes or suppresses the findings in the same change.  Raising a row is a
+commit with a reason in it, and the reviewer is entitled to ask what the reason
+is.  A budget that moves up to make CI green is the red pipeline with extra
+steps.
+
+** A finding that is not a defect
+:PROPERTIES:
+:CUSTOM_ID: suppression
+:END:
+
+Some findings are correct reports about code that is correct anyway: a long
+line holding a translation key, a name an extraction tool requires, a form a
+macro needs.  sift's answer is a comment beside the code,
+~;; sift:disable-next-line RULE~, not a row in the budget and not an entry in a
+configuration file.  It is line-scoped or form-scoped, it replaces no other
+finding, and it is part of the diff, so a reviewer can reject it.  The forms and
+their scopes are in [[file:linting.org::#suppression][the linting page]].
+
+* The reference task
+:PROPERTIES:
+:CUSTOM_ID: task
+:END:
+
+The script below is the whole gate, in POSIX shell and
+[[https://jqlang.github.io/jq/][jq]].  It asks
+~sift lint~ for JSON at the severity floor, fails if the run did not answer,
+fails on errors, fails on a rule with no row, and compares each row and the
+total.
+
+#+begin_src shell
+#!/bin/sh
+# lint-budget -- the tree may carry this many warning-level findings, and no
+# more.  A rule with no row here has a budget of zero.
+set -eu
+
+budgets='line-length 2'
+total_budget=2
+known='["line-length"]'
+
+findings=$(mktemp)
+warnings=$(mktemp)
+trap 'rm -f "$findings" "$warnings"' EXIT
+
+status=0
+sift lint --severity warning --format=json . >"$findings" || status=$?
+case "$status" in
+  0|1) ;;
+  *) echo "sift: lint did not answer (status $status)" >&2; cat "$findings" >&2; exit 1 ;;
+esac
+jq -e . "$findings" >/dev/null 2>&1 || {
+  echo "sift: lint did not produce JSON" >&2; exit 1
+}
+
+fail=0
+errors=$(jq '[.[] | select(.severity == "error")] | length' "$findings")
+if [ "$errors" -gt 0 ]; then
+  echo "sift: error-level findings: $errors" >&2
+  fail=1
+fi
+jq '[.[] | select(.severity != "error")]' "$findings" >"$warnings"
+
+unknown=$(jq --argjson known "$known" \
+  '[.[] | select(.checker as $c | ($known | index($c)) | not)] | length' "$warnings")
+if [ "$unknown" -gt 0 ]; then
+  echo "sift: findings from rules with no budget row (budget is zero): $unknown" >&2
+  fail=1
+fi
+
+set -- $budgets
+while [ $# -gt 0 ]; do
+  rule=$1 allowed=$2
+  count=$(jq --arg rule "$rule" '[.[] | select(.checker == $rule)] | length' "$warnings")
+  if [ "$count" -gt "$allowed" ]; then
+    echo "sift: $rule findings: $count, budget: $allowed" >&2
+    fail=1
+  fi
+  shift 2
+done
+
+total=$(jq 'length' "$warnings")
+if [ "$total" -gt "$total_budget" ]; then
+  echo "sift: warning-level findings: $total, budget: $total_budget" >&2
+  fail=1
+fi
+
+[ "$fail" -eq 0 ] || exit 1
+echo "sift: warning-level findings: $total, within the budget of $total_budget"
+#+end_src
+
+~budgets~, ~total_budget~ and ~known~ are the table, written three ways because
+shell has no map.  The total is the sum of the rows; keeping it separate is what
+stops a rule that is not named from spending another rule's allowance.  The
+script was run on a tree with three ~line-length~ findings and a budget of two:
+
+#+begin_src shell
+$ ./lint-budget
+sift: line-length findings: 3, budget: 2
+sift: warning-level findings: 3, budget: 2
+$ echo $?
+1
+#+end_src
+
+One finding paid off, and the same tree passes:
+
+#+begin_src shell
+$ ./lint-budget
+sift: warning-level findings: 2, within the budget of 2
+#+end_src
+
+A rule the table does not name fails on its own row:
+
+#+begin_src shell
+$ ./lint-budget
+sift: findings from rules with no budget row (budget is zero): 1
+#+end_src
+
+And an error is never spent against a warning row:
+
+#+begin_src shell
+$ ./lint-budget
+sift: error-level findings: 1
+$ echo $?
+1
+#+end_src
+
+A ~Makefile~ is enough to make it a task; a project that keeps its tasks in
+[[https://www.gnu.org/software/make/][make]] already has the place:
+
+#+begin_src makefile
+lint-budget:
+	./scripts/lint-budget
+#+end_src
+
+* The pipeline
+:PROPERTIES:
+:CUSTOM_ID: pipeline
+:END:
+
+The order is the one that makes each answer a fact about the change.  The
+formatter is asked first, with the same sift the tree was formatted with: a run
+that rewrites cannot fail on a diff nobody applied.  Then the budget, then the
+tests, then the documentation and the deploy.
+
+#+begin_src yaml
+# .github/workflows/sift.yml
+name: sift
+on: [push, pull_request]
+jobs:
+  sift:
+    uses: jjba23/sift/.github/workflows/sift.yml@v1.46.1
+    with:
+      paths: src/ tests/
+      severity: warning
+      fail-on-findings: true
+#+end_src
+
+The [[https://docs.github.com/en/actions][GitHub Actions]] reusable workflow annotates the diff,
+[[https://docs.github.com/en/code-security/code-scanning][uploads the SARIF document to code scanning]], and needs no Guix and no build;
+[[file:editors.org::#ci][the CI chapter]] has its inputs and the composite action.
+~--format=github~ writes the annotations directly, and ~--format=sarif~ the
+document a
+[[https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html][SARIF]]
+consumer reads:
+
+#+begin_src shell
+sift ci --format=github src/
+sift ci --format=sarif src/ > sift.sarif
+#+end_src
+
+Two things are easy to get wrong.  The first is asking the budget with a
+different sift than CI: the rule set is part of the tool, so a number counted by
+one version is not the number another version will count.  Run the task in the
+pinned shell, as [[file:agents.org::#reproducible][the reproducibility page]]
+describes, and let ~sift doctor~ say which library and how many rules answered.
+The second is deploying from a tree that did not pass: the deploy job depends on
+the gates, so a budget that fails means no publication at all.
+
+The full pipeline for a Python-shaped repository -- format, budget, suite,
+reference -- is the same shape as heks-linux's
+[[https://github.com/jjba23/heks-linux/blob/trunk/.github/workflows/ci.yml][ci.yml]]:
+a gates job that runs the tasks, and a deploy job that needs it.
+
+* The team
+:PROPERTIES:
+:CUSTOM_ID: team
+:END:
+
+A declarative standard is only a standard if the team can see it change.  Five
+habits keep a budget useful.
+
+- *The config is reviewed like code.*  A change to ~sift.yaml~ is a diff with a
+  reason: a lower line length, a new indent rule, a threshold that moved.  The
+  formatter's answer changes with it, so the reformatting commit is separate
+  from the change that decided the standard.
+- *The budget is reviewed like code.*  A row going down is a fix; a row going
+  up is a decision.  A patch that adds a warning and raises the row in the same
+  breath is the conversation the budget exists to start.
+- *Suppression is visible.*  A ~;; sift:disable-next-line~ comment sits next to
+  the code it silences and stops applying when that code is rewritten.  It is a
+  better review object than a configuration list nobody reads.
+- *A finding is a review comment with a stable name.*  ~SIFT012~ is the same
+  code in every project and every release; ~sift explain~ prints the rule's
+  reason, so the reviewer and the author argue about the code rather than about
+  what the tool meant.
+- *The tool is pinned; the doctor explains a difference.*  ~sift doctor~
+  reports the interpreter, the library, the number of rules and the
+  configuration layer that won.  A finding that appears in CI and not locally is
+  a difference those four lines usually explain.
+
+The fast feedback and the gate are different questions.  A pre-commit hook asks
+about the files being committed -- ~sift check~ on the staged Scheme files is
+the cheap one -- and the pipeline asks about the tree, the budget and the suite.
+[[file:editors.org::#hooks][The hooks chapter]] has both, including
+~sift install-hooks~ and the ~pre-commit~ framework.  A hook that runs the whole
+tree is a hook people learn to bypass with ~--no-verify~.
+
+An upgrade is the moment the budget earns its keep.  A rule sift adds at warning
+severity turns the upgrade commit red if it fires anywhere in the tree, with a
+name and a line, rather than surprising the editor of whoever pulls next.  The
+three answers are the same three: fix it, suppress it with a reviewed comment,
+or give it a row and a reason.
+
+* Where it comes from
+:PROPERTIES:
+:CUSTOM_ID: origin
+:END:
+
+The pattern is not hypothetical.  [[https://github.com/jjba23/heks-linux][heks-linux]] runs
+[[https://github.com/jjba23/heks-linux/blob/trunk/maak.scm][a ~maak lint~ task]]
+whose ~lint-warning-budget~ lists three rules at zero, counts the findings from
+sift's own output, and fails on a per-rule or total overrun, on an error, and on
+a run that did not report on the tree.  ~maak ci~ asks that question right after
+the formatting check, and the pipeline's deploy job depends on the gates.  The
+[[https://github.com/jjba23/heks-linux/blob/trunk/HACKING.org][HACKING.org]]
+page states the rule the table exists to state: every entry is zero, the backlog
+is paid off, and a new finding is a red gate on the commit that adds it.
+
+* Where to read on
+:PROPERTIES:
+:CUSTOM_ID: further
+:END:
+
+- [[file:configuration.org][configuration.org]] -- the files, the layers, the schema and every setting.
+- [[file:linting.org][linting.org]] -- the driver, the fixes and the suppression scopes.
+- [[file:cli.org][cli.org]] -- ~--severity~, ~--format~, ~--checker~ and the exit statuses.
+- [[file:editors.org::#ci][editors.org]] -- the reusable workflow, the action and the SARIF upload.
+- [[file:agents.org::#reproducible][agents.org]] -- the pinned shell a budget should be counted in.
+- [[file:tooling.org][tooling.org]] -- the tools around sift, with links to their own documentation.
+- [[file:rules.org][rules.org]] -- the catalogue, generated from the records.
+
+Back to the [[file:../README.org][README]].

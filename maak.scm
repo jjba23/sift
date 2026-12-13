@@ -554,6 +554,9 @@ behind is a build directory the next deploy might copy."
     ;; the name of the extension the packaging command writes: both are the
     ;; version as a reader sees it, not as a tag.
     ("docs/tutorial.org" . "sift ~a")
+    ;; The reusable workflow a project copies into its pipeline pins the tag it
+    ;; was written against.
+    ("docs/budgets.org" . "v~a")
     ("docs/editors.org" . "v~a")
     ("docs/editors.org" . "sift ~a")
     ("docs/editors.org" . "sift-~a")
@@ -985,6 +988,7 @@ over general advice, and the narrowest rule here wins over the broadest.
     ("docs/editors.org" . "sift ([0-9]+\\.[0-9]+\\.[0-9]+)")
     ("docs/editors.org" . "jjba23/sift@v([0-9]+\\.[0-9]+\\.[0-9]+)")
     ("docs/editors.org" . "jjba23/sift/\\.github/workflows/sift\\.yml@v([0-9]+\\.[0-9]+\\.[0-9]+)")
+    ("docs/budgets.org" . "jjba23/sift/\\.github/workflows/sift\\.yml@v([0-9]+\\.[0-9]+\\.[0-9]+)")
     ("docs/editors.org" . "rev: v([0-9]+\\.[0-9]+\\.[0-9]+)")
     ;; The extension the packaging command writes is named for the release.
     ("docs/editors.org" . "sift-([0-9]+\\.[0-9]+\\.[0-9]+)\\.vsix")
