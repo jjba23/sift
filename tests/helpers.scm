@@ -47,6 +47,7 @@
             read-sexps
             read-errors
             keep-temp-directory
+            unique-temp-path
             make-directories
             remove-tree
             with-temp-directory
@@ -312,8 +313,17 @@ run with several suites in flight behave like a run with one."
           (getpid) temp-name-counter suffix))
 
 (define (keep-temp-directory)
+  "Return a temporary directory, created atomically.
+
+`mkdtemp' is what keeps two tests from being handed the same path: the counter
+`unique-temp-path' uses is a `set!', and a runner that starts a second test
+between the read and the write gives both of them the same number, at which
+point one test's cleanup removes the other's answer file.  A directory is the
+one thing that can be created uniquely by the kernel instead."
   (or (getenv "SIFT_TEST_KEEP")
-    (unique-temp-path "")))
+    (mkdtemp (format #f "~a/sift-test-~a-XXXXXX"
+                     (or (getenv "TMPDIR") "/tmp")
+                     (getpid)))))
 
 (define (with-temp-directory thunk)
   "Call @var{thunk} with a fresh directory, removing it afterwards.
@@ -321,7 +331,7 @@ run with several suites in flight behave like a run with one."
 Every test that touches the file system -- `--write', `--fix', a real
 `check' -- runs in one of these, so no test can see another's leftovers."
   (let ((directory (keep-temp-directory)))
-    (when (file-exists? directory)
+    (when (and (getenv "SIFT_TEST_KEEP") (file-exists? directory))
       (remove-tree directory))
     (make-directories directory)
     (dynamic-wind

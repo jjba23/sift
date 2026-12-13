@@ -38,6 +38,28 @@
   #:use-module (tests helpers)
   #:export (spec))
 
+(define guile-executable
+  ;; Resolved once, at load: another suite prepends a shim directory to PATH,
+  ;; and a subprocess that looked up "guile" later would be asking the same
+  ;; question of a different environment.
+  (let loop ((dirs (string-split (or (getenv "PATH") "") #\:)))
+    (if (null? dirs)
+        "guile"
+        (let ((candidate (string-append
+                          (if (string=? (car dirs) "") "." (car dirs))
+                          "/guile")))
+          (if (file-exists? candidate) candidate (loop (cdr dirs)))))))
+
+(define (subprocess-command directory line out-file err-file)
+  "Return a shell command that runs LINE from / with a private HOME and cache.
+
+The suite is sequential, but it is long, and a test that leaves HOME or
+XDG_CACHE_HOME pointing at a directory it then removes is a test that makes the
+next subprocess fail for a reason of its own.  The interpreter is the one
+resolved above, and the load paths are the ones LINE passes, not the parent's."
+  (format #f "cd / && HOME=~a XDG_CACHE_HOME=~a GUILE_AUTO_COMPILE=0 LC_ALL=C.UTF-8 GUILE_LOAD_PATH= GUILE_LOAD_COMPILED_PATH= ~a > ~a 2> ~a; echo $?"
+          directory directory line out-file err-file))
+
 ;;; ===== Asking, and reading the answer =====
 
 (define (answer request)
@@ -448,36 +470,52 @@ A process of its own and the same temporary `(srfi srfi-13)', for the reason
 `answer-over-compat' needs them: in this one, `(srfi srfi-13)' is already
 Guile's.  Each answer is printed with `write', so what comes back is compared
 as the text of a value rather than as a value the reader has to know again."
-  (with-temp-directory
-    (lambda (directory)
-      (let* ((compat (string-append directory "/compat/srfi"))
-             (script (string-append directory "/ask.scm"))
-             (out-file (string-append directory "/answers"))
-             (err-file (string-append directory "/answers.err")))
-        (make-directories compat)
-        (spit (string-append compat "/srfi-13.scm")
-              (slurp (web-file "compat/srfi/srfi-13.scm")))
-        (spit script
-              (format #f "(use-modules (ice-9 format) (srfi srfi-13))~%~a"
-                      (string-join
-                       (map (lambda (expression)
-                              (format #f "(write ~a) (newline)" expression))
-                            expressions)
-                       "\n")))
-        (let* ((line (string-join (append (list "guile")
-                                          (compat-load-path directory)
-                                          (list "-s" script))
-                                  " "))
-               (command (format #f "~a > ~a 2> ~a; echo $?" line out-file err-file))
-               (status (call-with-input-string
-                         (let ((port (open-input-pipe command)))
-                           (let ((answer (read-line port)))
-                             (close-pipe port)
-                             (or answer "1")))
-                         read)))
-          (when (not (zero? status))
-            (error "the stand-in did not load" (string-trim-both (slurp err-file))))
-          (string-split (string-trim-both (slurp out-file)) #\newline))))))
+  (let* ((directory (keep-temp-directory))
+         (compat (string-append directory "/compat/srfi"))
+         (script (string-append directory "/ask.scm"))
+         ;; The answer files are outside `directory', and the directory is
+         ;; removed here rather than by a `dynamic-wind': a cleanup that runs
+         ;; while the shell is still reading the request is a cleanup that
+         ;; takes the request with it.
+         (out-file (unique-temp-path ".answers"))
+         (err-file (unique-temp-path ".answers.err")))
+    (when (and (getenv "SIFT_TEST_KEEP") (file-exists? directory))
+      (remove-tree directory))
+    (make-directories compat)
+    (spit (string-append compat "/srfi-13.scm")
+          (slurp (web-file "compat/srfi/srfi-13.scm")))
+    (spit script
+          (format #f "(use-modules (ice-9 format) (srfi srfi-13))~%~a"
+                  (string-join
+                   (map (lambda (expression)
+                          (format #f "(write ~a) (newline)" expression))
+                        expressions)
+                   "\n")))
+    (let* ((line (string-join (append (list guile-executable)
+                                      (compat-load-path directory)
+                                      (list "-s" script))
+                              " "))
+           (command (subprocess-command directory line out-file err-file))
+           (status (call-with-input-string
+                     (let ((port (open-input-pipe command)))
+                       (let ((answer (read-line port)))
+                         (close-pipe port)
+                         (or answer "1")))
+                     read)))
+      (when (not (zero? status))
+        (let ((said (if (file-exists? err-file)
+                        (string-trim-both (slurp err-file))
+                        "")))
+          (when (file-exists? out-file) (delete-file out-file))
+          (when (file-exists? err-file) (delete-file err-file))
+          (unless (getenv "SIFT_TEST_KEEP") (remove-tree directory))
+          (error "the stand-in did not load" said)))
+      (let ((answer (string-split (string-trim-both (slurp out-file))
+                                  #\newline)))
+        (delete-file out-file)
+        (when (file-exists? err-file) (delete-file err-file))
+        (unless (getenv "SIFT_TEST_KEEP") (remove-tree directory))
+        answer))))
 
 (define (answer-over-compat request)
   "Return what @code{(sift web)} answers to @var{request}, over the stand-in.
@@ -490,41 +528,55 @@ quote a JSON document.
 The answer is compared with this process's, so what the test asserts is that the
 stand-in and the library agree -- and a stand-in that answers differently is
 exactly the bug that would reach a tab and no test."
-  (with-temp-directory
-    (lambda (directory)
-      (let* ((compat (string-append directory "/compat/srfi"))
-             (request-file (string-append directory "/request.json"))
-             (script (string-append directory "/ask.scm"))
-             (out-file (string-append directory "/answer.json"))
-             (err-file (string-append directory "/answer.err")))
-        (make-directories compat)
-        (spit (string-append compat "/srfi-13.scm")
-              (slurp (web-file "compat/srfi/srfi-13.scm")))
-        (spit request-file request)
-        (spit script
-              (format #f "(use-modules (ice-9 textual-ports))~@
-                          (use-modules (sift web))~@
-                          (display (web-request (call-with-input-file ~s get-string-all)))~@
-                          "
-                      request-file))
-        (let* ((line (string-join (append (list "guile")
-                                          (compat-load-path directory)
-                                          (list "-s" script))
-                                  " "))
-               (command (format #f "~a > ~a 2> ~a; echo $?"
-                                line out-file err-file))
-               (status (call-with-input-string
-                         (let ((port (open-input-pipe command)))
-                           (let ((answer (read-line port)))
-                             (close-pipe port)
-                             (or answer "1")))
-                         read)))
-          (assert-equal #:expect 0 #:got status
-            #:name (if (zero? status)
-                     "the stand-in loads and answers"
-                     (format #f "the stand-in loads and answers; it said: ~a"
-                             (string-trim-both (slurp err-file)))))
-          (slurp out-file))))))
+  (let* ((directory (keep-temp-directory))
+         (compat (string-append directory "/compat/srfi"))
+         (request-file (string-append directory "/request.json"))
+         (script (string-append directory "/ask.scm"))
+         (out-file (unique-temp-path ".json"))
+         (err-file (unique-temp-path ".json.err")))
+    (when (and (getenv "SIFT_TEST_KEEP") (file-exists? directory))
+      (remove-tree directory))
+    (make-directories compat)
+    (spit (string-append compat "/srfi-13.scm")
+          (slurp (web-file "compat/srfi/srfi-13.scm")))
+    (spit request-file request)
+    (spit script
+          (format #f "(use-modules (ice-9 textual-ports))~@
+                      (use-modules (sift web))~@
+                      (display (web-request (call-with-input-file ~s get-string-all)))~@
+                      "
+                  request-file))
+    (let* ((line (string-join (append (list guile-executable)
+                                      (compat-load-path directory)
+                                      (list "-s" script))
+                              " "))
+           (command (subprocess-command directory line out-file err-file))
+           (status (call-with-input-string
+                     (let ((port (open-input-pipe command)))
+                       (let ((answer (read-line port)))
+                         (close-pipe port)
+                         (or answer "1")))
+                     read)))
+      (let ((said (if (file-exists? err-file)
+                      (string-trim-both (slurp err-file))
+                      "")))
+        (assert-equal #:expect 0 #:got status
+          #:name (if (zero? status)
+                   "the stand-in loads and answers"
+                   (format #f "the stand-in loads and answers; it said: ~a"
+                           said)))
+        (assert-true (and (zero? status) (file-exists? out-file))
+          #:name (format #f "the stand-in wrote an answer (status ~a~a): ~a"
+                          status
+                          (if (file-exists? out-file) "" ", no file")
+                          said)))
+      ;; A failed run has no answer file; the assertions above say why, and a
+      ;; `slurp' of nothing would replace them with a system error.
+      (let ((answer (and (file-exists? out-file) (slurp out-file))))
+        (when (file-exists? out-file) (delete-file out-file))
+        (when (file-exists? err-file) (delete-file err-file))
+        (unless (getenv "SIFT_TEST_KEEP") (remove-tree directory))
+        answer))))
 
 ;;; ===== The suite =====
 
