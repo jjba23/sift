@@ -110,7 +110,7 @@ can be asked what it sees:
 
 #+begin_src shell
 $ sift doctor
-sift 1.46.1
+sift 1.46.2
   guile       3.0.11
   library     /home/joe/Hacking/sift/src
   rules       111
