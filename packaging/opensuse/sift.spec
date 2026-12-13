@@ -20,7 +20,7 @@
 %global debug_package %{nil}
 
 Name:           sift
-Version:        1.46.2
+Version:        1.46.3
 Release:        0
 Summary:        Formatter and linter for Scheme, Racket, Emacs Lisp and Common Lisp
 License:        MIT
@@ -104,6 +104,8 @@ sed -i "s|\"\$here/../src\"|\"$SITE_PATH\"|" %{buildroot}%{_bindir}/sift
 %{_libdir}/guile/3.0/site-ccache/sift
 
 %changelog
+* Sun Dec 13 2026 Josep Bigorra <jjbigorra@gmail.com> - 1.46.3
+- The formatter and the language server read and write source files as UTF-8 by name, so a Guile whose locale did not install no longer turns the © of a copyright line or a non-ASCII string literal into ?? on `sift format --write`. A regression test runs the launcher under LC_ALL=C. `maak fmt` now formats with the pinned sift, and `maak release` runs the checks the pipeline runs -- test, check, self-check and fixture-check -- before it commits and tags, so a release cannot ship a tree CI rejects.
 * Sun Dec 13 2026 Josep Bigorra <jjbigorra@gmail.com> - 1.46.2
 - The manual moves into docs/: the README becomes a front page, and the installation chapter, the first session and the browser report become pages of their own. New pages cover AI agents and the deterministic loop they run, lint budgets and the sift.yaml a team standardises on -- heks-linux's maak lint is the worked example -- and the tools sift reads, feeds and ships through, each linked to its own documentation.
 * Fri Dec 11 2026 Josep Bigorra <jjbigorra@gmail.com> - 1.46.1

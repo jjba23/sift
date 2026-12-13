@@ -289,7 +289,7 @@ cannot move when the list is re-sorted."
   (%make-lint-checker name (or code (rule-code name)) description dialects
                       proc severity example))
 
-(define sift-version "1.46.2")
+(define sift-version "1.46.3")
 
 ;;; The dialects sift reads, in the order a message lists them.  Racket is
 ;;; here because it is a Scheme in everything the reader, the formatter and

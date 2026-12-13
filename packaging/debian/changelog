@@ -1,3 +1,9 @@
+sift (1.46.3-1) unstable; urgency=medium
+
+  * The formatter and the language server read and write source files as UTF-8 by name, so a Guile whose locale did not install no longer turns the © of a copyright line or a non-ASCII string literal into ?? on `sift format --write`. A regression test runs the launcher under LC_ALL=C. `maak fmt` now formats with the pinned sift, and `maak release` runs the checks the pipeline runs -- test, check, self-check and fixture-check -- before it commits and tags, so a release cannot ship a tree CI rejects.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Sun, 13 Dec 2026 16:24:55 +0100
+
 sift (1.46.2-1) unstable; urgency=medium
 
   * The manual moves into docs/: the README becomes a front page, and the installation chapter, the first session and the browser report become pages of their own. New pages cover AI agents and the deterministic loop they run, lint budgets and the sift.yaml a team standardises on -- heks-linux's maak lint is the worked example -- and the tools sift reads, feeds and ships through, each linked to its own documentation.
