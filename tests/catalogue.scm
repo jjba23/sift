@@ -11,8 +11,8 @@
 ;; someone adds a rule in a hurry.
 ;;
 ;; The last three tests are the other half of that: a rule is a record, a
-;; checker in a family module, a test file of its own, and a count that four
-;; documents state.  `doc/contributing.org' lists the steps; these are the ones
+;; checker in a family module, a test file of its own, and a count the
+;; manual states.  `docs/contributing.org' lists the steps; these are the ones
 ;; that fail when a step is skipped, so the list does not have to be
 ;; remembered.
 
@@ -115,11 +115,11 @@ fault and everybody's."
                                     (lint-checker-name checker))))
                   (all-checkers))))
 
-    (test "doc/rules.org is what the rules produce"
+    (test "docs/rules.org is what the rules produce"
       ;; the drift check: add a rule without `maak docs' and this fails
       (assert-true (catalogue-check #:path (string-append (test-root)
-                                                          "/doc/rules.org"))
-        #:name "doc/rules.org is up to date"))
+                                                          "/docs/rules.org"))
+        #:name "docs/rules.org is up to date"))
 
     (test "the summary table has a row per rule"
       (let* ((document (catalogue->org))
@@ -134,7 +134,7 @@ fault and everybody's."
     ;; A rule is one record and one test file, and the catalogue, the
     ;; documentation and the editor integrations follow from them.  The record
     ;; is checked above; these are the two that a contributor writing a rule in
-    ;; a hurry skips, and the count that four documents state.
+    ;; a hurry skips, and the count those documents state.
 
     (test "every rule is named by a test under tests/checkers"
       (let ((named (rules-named-in-tests)))
@@ -168,7 +168,7 @@ fault and everybody's."
              (assert-equal #:expect (map (lambda (claim) count) claims)
                #:got claims
                #:name (format #f "~a's count is the catalogue's" page))))
-         '("README.org" "doc/linting.org" "doc/rules.org"
+         '("README.org" "docs/linting.org" "docs/rules.org" "docs/web.org"
            "web/README.org" "VISION.md"))))
 
     (test "the badge a reader clicks is named for the number of rules"

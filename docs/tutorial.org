@@ -1,0 +1,180 @@
+# SPDX-License-Identifier: MIT
+;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
+
+#+title: sift, in a first session
+#+author: Josep Bigorra
+#+email: jjbigorra@gmail.com
+#+options: toc:2 num:nil
+#+language: en
+
+One small file through the three commands, the rule a finding names, and the
+program that explains what a rule means.  Nothing here needs an installation:
+a checkout is one.
+
+* A first session
+:PROPERTIES:
+:CUSTOM_ID: quick-start
+:END:
+
+Guile 3.0 is the only requirement.  The launcher inside a checkout runs the
+program, so a clone is enough:
+
+#+begin_src shell
+git clone https://github.com/jjba23/sift.git
+cd sift
+./bin/sift version
+#+end_src
+
+A file that needs work:
+
+#+begin_src shell
+$ cat square.scm
+(define (square x)
+(* x x))
+
+$ sift check square.scm
+--- square.scm
++++ square.scm
+@@ -1,2 +1,2 @@
+ (define (square x)
+-(* x x))
++  (* x x))
+$ echo $?
+1
+#+end_src
+
+~check~ returns 0 if the formatting is good. If not, it prints a patch to stdout and returns 1. It never modifies your files.
+
+To make the change:
+
+#+begin_src shell
+$ sift format --write square.scm
+$ sift check square.scm; echo $?
+0
+#+end_src
+
+A file with something to say:
+
+#+begin_src shell
+$ cat small.scm
+(define (go)
+  (if (ready?)
+      (proceed)))
+
+$ sift lint small.scm
+small.scm:2:4: warning: [if-without-else] `if` has no else branch; `when` says it once
+1 file checked, 1 warning, 0 errors
+#+end_src
+
+Each line has the shape ~file:line:column: severity: [rule] sentence~, which a
+compilation buffer, a CI log and ~grep~ already parse.  Suggestions are findings
+too, and a deeply nested body is reported rather than rewritten:
+
+#+begin_src shell
+$ sift lint messy.scm
+messy.scm:5:3: info: [wrap-in-let] this body form nests 10 deep; bind part of it
+messy.scm:6:5: info: [wrap-in-let] this body form nests 9 deep; bind part of it
+messy.scm:7:7: info: [wrap-in-let] this body form nests 8 deep; bind part of it
+messy.scm:8:9: info: [wrap-in-let] this body form nests 7 deep; bind part of it
+1 file checked, 0 warnings, 0 errors
+#+end_src
+
+To read what a rule means, ask the program that holds it:
+
+#+begin_src shell
+$ sift explain if-without-else
+CODE
+SIFT012
+
+NAME
+if-without-else
+
+DESCRIPTION
+`if` with no else branch, where `when` expresses the intent
+
+DIALECTS
+scheme
+
+SEVERITY
+warning
+
+FAILING EXAMPLE
+(if (ready?) (go))
+
+EXPECTED FIX
+(when (ready?) (go))
+#+end_src
+
+When the tool and the environment disagree about what is running, the program
+can be asked what it sees:
+
+#+begin_src shell
+$ sift doctor
+sift 1.46.1
+  guile       3.0.11
+  library     /home/joe/Hacking/sift/src
+  rules       111
+  dialects    scheme, racket, elisp, cl
+
+Compilers
+  scheme available
+  elisp available
+  cl not found
+
+Sources
+  cache       /home/joe/.cache/sift/sources
+  downloaded  0
+  tools       curl, tar
+
+Configuration
+  project  /home/joe/project/sift.yaml
+
+Settings that are not the default
+  brackets: square   # /home/joe/project/sift.yaml
+  severity: warning   # /home/joe/project/sift.yaml
+
+Try `sift ci .' to check a tree, or `sift explain RULE' to read a rule.
+#+end_src
+
+Two further commands follow from the same records.  ~fix~ applies the fixes the
+rules can state as equivalences and reports what remains:
+
+#+begin_src shell
+$ cat messy.scm
+(define (f) (let ((x 1)) x))
+(define (g)
+  (if a b))
+
+$ sift fix messy.scm
+1 file checked, 0 warnings, 0 errors
+
+$ cat messy.scm
+(define (f) 1)
+(define (g)
+  (when a b))
+#+end_src
+
+It does not reformat, because formatting belongs to ~format~, and a fix that
+moved whitespace would touch every line of the patch it was meant to make
+readable.  It does tidy imports: the unused ones are removed and the
+specifications are sorted, both on by default, and ~optimize-imports~ or
+~sort-imports~ in ~sift.yaml~ turns either off.  ~ci~ is the same pair of
+questions asked by a pipeline, in one command and one status:
+
+#+begin_src shell
+$ sift ci .
+--- ./go.scm
++++ ./go.scm
+@@ -1,3 +1,3 @@
+ (define (go)
+-    (if (ready?)
+-        (proceed)))
++  (if (ready?)
++    (proceed)))
+./go.scm:2:6: warning: [if-without-else] `if` has no else branch; `when` says it once
+1 file checked, 1 warning, 0 errors
+$ echo $?
+1
+#+end_src
+
+Back to the [[file:../README.org][README]].

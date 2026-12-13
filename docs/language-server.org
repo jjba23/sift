@@ -10,7 +10,7 @@
 The requests `sift lsp` answers, request by request, and the requests it
 refuses.  A feature that is absent is a line here, rather than a guess made
 from the editor's side.  The moving parts are drawn in
-[[file:diagrams.md][doc/diagrams.md]]: navigation, the two diagnostic passes, the standard
+[[file:diagrams.md][docs/diagrams.md]]: navigation, the two diagnostic passes, the standard
 library and its downloads, import organization and file renames.
 
 * What the language server answers

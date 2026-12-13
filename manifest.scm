@@ -58,7 +58,7 @@ default, and reports failures with the values that produced them.")
        guile-fibers
        guile-json-4
        guile-veritas
-       ;; `maak docs' keeps `doc/rules.org' and, beside it, the API reference
+       ;; `maak docs' keeps `docs/rules.org' and, beside it, the API reference
        ;; dokgen extracts from the modules.
        (specification->package "guile-dokgen")
        (specification->package "texinfo")

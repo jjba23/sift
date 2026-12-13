@@ -180,7 +180,7 @@ changed, and a hash table would not promise that."
 
 (define (sift-rules-page)
   "Return the URL of the rule catalogue."
-  (string-append sift-home-page "/blob/trunk/doc/rules.org"))
+  (string-append sift-home-page "/blob/trunk/docs/rules.org"))
 
 ;;; --- building JSON -----------------------------------------------------
 

@@ -24,7 +24,7 @@ What exists and is tested:
   is never guessed at.
 - **111 rules**, each a record with a name, a stable code (`SIFT012`), a
   sentence, its dialects, a severity and an example. `sift explain` reads the
-  reasoning out of the program; `doc/rules.org` is generated from the records.
+  reasoning out of the program; `docs/rules.org` is generated from the records.
 - **A linter whose fixes refuse to guess.** A fix replaces one range, and a
   whole run's fixes are discarded if together they would introduce a parse
   error. Suppression is a comment — `;; sift:disable-next-line
@@ -50,9 +50,9 @@ What exists and is tested:
   Guile Hoot, over a compatibility layer, with eight tests holding the dependency
   one way so the tab's answers are byte for byte the command line's.
 
-What it does not do is documented as carefully. `doc/design.org` states six
-propositions; `doc/language-server.org` is an exhaustive table of answered and
-refused requests; `doc/style.org` ends with what sift will not do. Two limits
+What it does not do is documented as carefully. `docs/design.org` states six
+propositions; `docs/language-server.org` is an exhaustive table of answered and
+refused requests; `docs/style.org` ends with what sift will not do. Two limits
 matter most: a reference is matched by name within one dialect, because sift
 expands no macro and follows no import; and a project is read once per session
 into an immutable snapshot rather than waited for.
@@ -119,7 +119,7 @@ into an immutable snapshot rather than waited for.
    test in that editor's own tool; a fourth editor is one directory more, and it
    is how the project stops being an Emacs project that also has an LSP.
 4. **A sentence in the documentation** that removes a hesitation. The README and
-   `doc/style.org` are read by people deciding whether to trust the tool.
+   `docs/style.org` are read by people deciding whether to trust the tool.
 5. **Range formatting.** Medium-sized, touches the formatter's contract rather
    than its rules, and it is the missing piece for editor parity.
 6. **The declared-macro table**, with a test per convention it enables: the
@@ -175,6 +175,6 @@ The in-scope items are ordered by what a stranger can land first: a rule, a
 dialect detail, an editor, a sentence. The vision items change the shape of the
 analysis rather than its catalogue, and deserve an argument before a patch.
 Everything above should be read against the six propositions in
-`doc/design.org`.
+`docs/design.org`.
 
 *This document describes intent, not commitments.*

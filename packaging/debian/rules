@@ -87,7 +87,7 @@ override_dh_auto_install:
 
 	# The guide, one page per subject, and the README beside it.
 	install -d debian/sift/usr/share/doc/sift
-	cp -r doc debian/sift/usr/share/doc/sift/
+	cp -r docs debian/sift/usr/share/doc/sift/
 	install -m644 README.org debian/sift/usr/share/doc/sift/README.org
 
 	# What was just installed is asked the question an installer asks it: a

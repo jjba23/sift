@@ -17,7 +17,7 @@
 ;; missing from, so adding a dialect is a matter of running the suite until it
 ;; is quiet rather than of remembering the list.  What it cannot check is the
 ;; part that is a decision: which syntax the dialect's reader has, and which
-;; rules apply to it.  Those are written down in doc/contributing.org and are
+;; rules apply to it.  Those are written down in docs/contributing.org and are
 ;; the work.
 
 (define-module (tests dialects)

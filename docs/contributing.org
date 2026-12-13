@@ -42,7 +42,7 @@ The gates are the ones a release runs, and any of them can be run alone:
 | ~maak check~       | every module compiles, so a syntax error fails the build      |
 | ~maak self-check~  | sift's own sources are formatted by sift                      |
 | ~maak fixture-check~ | the golden corpus still round-trips, byte for byte          |
-| ~maak docs~        | regenerate ~doc/rules.org~ and the API reference              |
+| ~maak docs~        | regenerate ~docs/rules.org~ and the API reference              |
 | ~maak emacs-test~  | the Emacs package's ERT suite                                 |
 | ~maak editors-check~ | Vim in batch, Node over the VS Code logic                   |
 | ~maak web~         | the browser build compiles                                    |
@@ -121,14 +121,14 @@ every step below has a test that fails when it is skipped.
    the intent.  Write the example first: which line and column a reader should
    be sent to is a design question, not an implementation detail.
 
-4. *Regenerate the catalogue*: ~maak docs~ writes ~doc/rules.org~ from the
+4. *Regenerate the catalogue*: ~maak docs~ writes ~docs/rules.org~ from the
    records.  The document is not edited by hand and a test fails when it is
    stale.
 
-5. *Say how many rules there are.*  Four pages state the count -- the README,
-   ~doc/linting.org~, ~web/README.org~ and ~VISION.md~ -- and the suite fails
-   until each says the new number.  It is the documentation defect that is
-   nobody's fault and everybody's.
+5. *Say how many rules there are.*  Five pages state the count -- the README,
+   ~docs/linting.org~, ~docs/web.org~, ~web/README.org~ and ~VISION.md~ -- and
+   the suite fails until each says the new number.  It is the documentation
+   defect that is nobody's fault and everybody's.
 
 ** What the suite checks for you
 :PROPERTIES:
@@ -145,7 +145,7 @@ rule and forgets a step fails by name instead of by review:
 - every rule is named by a test under ~tests/checkers~, so a rule with no test
   is a failing test rather than a rule nobody noticed;
 - no rule applies to a dialect sift does not read;
-- ~doc/rules.org~ is what the records produce, and the summary table has a row
+- ~docs/rules.org~ is what the records produce, and the summary table has a row
   per rule;
 - the four pages that state the count state it.
 
@@ -236,7 +236,7 @@ places to fill in are listed here and four of them are checked.
    applies to -- with fixtures under ~tests/fixtures/<dialect>/~.
 
 10. *Document it*: the dialect table in the README, the read-syntax table in
-    ~doc/formatting.org~, and ~maak docs~ for the catalogue, whose rows now name
+    ~docs/formatting.org~, and ~maak docs~ for the catalogue, whose rows now name
     the new dialect where the rules apply to it.
 
 ** What the suite checks for you

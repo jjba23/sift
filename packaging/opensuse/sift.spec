@@ -89,7 +89,7 @@ sed -i "s|\"\$here/../src\"|\"$SITE_PATH\"|" %{buildroot}%{_bindir}/sift
 
 %files
 %license LICENSE
-%doc README.org doc
+%doc README.org docs
 %{_bindir}/sift
 # openSUSE compresses the page during the build, so the name it has in the
 # package is sift.1.gz.
@@ -123,4 +123,4 @@ sed -i "s|\"\$here/../src\"|\"$SITE_PATH\"|" %{buildroot}%{_bindir}/sift
 - The demo GIF in the README now plays two Emacs acts: the executable answering a buffer through Flymake and `sift-fix-buffer`, and then the same buffer with Eglot - the hover, the inlay hints, `M-.` to the definition and `M-x eglot-format`.
 
 * Wed Dec 02 2026 Josep Bigorra <jjbigorra@gmail.com> - 1.40.7
-- First openSUSE package: the modules go under /usr/share/guile/site/3.0/sift and are byte-compiled into Guile's site-ccache, the launcher in /usr/bin/sift is upstream's with the load path it computed from its own location rewritten to the installed directory, and the guide under doc/ ships beside it.
+- First openSUSE package: the modules go under /usr/share/guile/site/3.0/sift and are byte-compiled into Guile's site-ccache, the launcher in /usr/bin/sift is upstream's with the load path it computed from its own location rewritten to the installed directory, and the guide under docs/ ships beside it.

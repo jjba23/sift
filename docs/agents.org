@@ -1,0 +1,394 @@
+# SPDX-License-Identifier: MIT
+;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
+
+#+title: sift, with AI and agents
+#+author: Josep Bigorra
+#+email: jjbigorra@gmail.com
+#+options: toc:2 num:nil
+#+language: en
+
+A language model writes text that is plausible.  sift says what is true about
+it: this file parses or it does not, this layout is the one the formatter
+produces or it is not, this rule fires at this line or it does not.  That is the
+half of an agent's loop a model cannot supply, and it is the same half a person
+reviewing the change needs.
+
+sift is not a model and does not try to be one.  It calls no service, samples
+nothing and fetches nothing on its own: a run is a function of the text, the
+dialect and the rule set.  An agent, a pipeline and an editor get the same
+answer, because there is one program and one set of rules.
+
+* What a model needs from a checker
+:PROPERTIES:
+:CUSTOM_ID: contract
+:END:
+
+| The model offers            | sift answers                                             |
+|-----------------------------+----------------------------------------------------------|
+| plausible text              | the same bytes for the same input, every run              |
+| a prose summary             | an exit status: 0 clean, 1 findings, 2 refused            |
+| a suggestion                | a finding with `file`, `line`, `column`, `code`           |
+| a rule restated from memory | the rule's own record, printed by `sift explain`          |
+| a session                   | one executable, no service, nothing to authenticate       |
+
+Four properties do the work, and each is a test in this repository rather than a
+promise.  The formatter is idempotent over every fixture, so its answer is a
+fixed point and a second run changes nothing.  The reader keeps every comment,
+blank line and reader prefix byte for byte.  A parallel run writes the bytes a
+sequential run writes.  And the rule catalogue is generated from the records the
+linter runs, so the documentation of a rule cannot drift from the rule.
+
+Nothing leaves the machine.  sift is an executable and the Scheme library beside
+it; there is no account, no telemetry and no upload, which is the property a
+repository with code it cannot publish needs before it can point a tool at a
+buffer.  The language server reads a source over the network only when a project
+names a source URL and turns ~download-sources~ on.
+[[file:design.org][design.org]] is where the convictions behind this are written down.
+
+* The loop
+:PROPERTIES:
+:CUSTOM_ID: loop
+:END:
+
+The loop an agent runs is the one a person already runs, and every command below
+was run on the file it names.
+
+#+begin_src shell
+$ cat square.scm
+(define (square x)
+(* x x))
+
+$ sift check --format=json square.scm
+[{"file":"square.scm","line":1,"column":1,"checker":"format","code":"format","severity":"error","message":"the file is not formatted the way sift would format it"}]
+$ echo $?
+1
+
+$ sift format --write square.scm
+$ sift check --format=null square.scm; echo $?
+0
+#+end_src
+
+~format~ followed by ~check~ is the convergence test: a formatter that is a
+fixed point either converges on the first pass or reports a file it will not
+touch.  `check --format=null` prints nothing and keeps the status, which is what
+a loop wants when the only question is yes or no.
+
+A rule's fix is applied by ~fix~, which is ~lint --fix~, and it does not
+reformat: formatting belongs to ~format~, and a fix that moved whitespace would
+touch every line of the patch it was meant to make readable.  So the order is
+fix, then format, then check.
+
+#+begin_src shell
+$ sift lint --format=json small.scm
+[{"file":"small.scm","line":2,"column":4,"checker":"if-without-else","code":"SIFT012","severity":"warning","message":"`if` has no else branch; `when` says it once"}]
+
+$ sift fix small.scm
+1 file checked, 0 warnings, 0 errors
+
+$ cat small.scm
+(define (go)
+  (when (ready?)
+      (proceed)))
+
+$ sift format --write small.scm
+$ sift check small.scm; echo $?
+0
+#+end_src
+
+The middle step is the one worth knowing: the fix rewrote the form and left the
+indentation it found, because moving whitespace is the formatter's job.  A run
+that fixed and reformatted at once would produce a patch whose hunks are mostly
+layout, which is the patch nobody reviews.
+
+A buffer that is never written to disk is read from standard input, and ~--label~
+is what tells sift what the text is: the name picks the dialect and is the name
+the findings carry.  That is how an editor lints an unsaved buffer, and how an
+agent asks about a draft before committing it.
+
+#+begin_src shell
+$ printf '(define (go)\n  (if (ready?)\n      (proceed)))\n' \
+    | sift lint --stdin --label scratch.scm
+scratch.scm:2:4: warning: [if-without-else] `if` has no else branch; `when` says it once
+1 file checked, 1 warning, 0 errors
+#+end_src
+
+A file or a whole tree is one command, and it never writes and never fixes.
+~ci~ asks the formatting question and the lint question, prints both answers,
+and exits 1 if either found something and 2 if a file could not be read or
+parsed.
+
+#+begin_src shell
+$ sift ci small.scm
+--- small.scm
++++ small.scm
+@@ -1,3 +1,3 @@
+ (define (go)
+   (if (ready?)
+-      (proceed)))
++    (proceed)))
+small.scm:2:4: warning: [if-without-else] `if` has no else branch; `when` says it once
+1 file checked, 1 warning, 0 errors
+$ echo $?
+1
+#+end_src
+
+The output is a choice, not a formatting detail: ~--format=json~ is one array a
+program reads, ~--format=sarif~ is the document a code scanning service reads,
+~--format=github~ is an annotation on the line of the diff, and ~--format=null~
+is nothing at all.  The exit status is the same in all four.
+
+The rules are queryable, so an agent can be told what a code means instead of
+recalling it.  ~sift explain RULE~ prints the reasoning out of the record, and
+~sift list-checkers~ prints the catalogue as a table, optionally for one
+dialect.
+
+#+begin_src shell
+$ sift explain if-without-else
+CODE
+SIFT012
+
+NAME
+if-without-else
+
+DESCRIPTION
+`if` with no else branch, where `when` expresses the intent
+
+DIALECTS
+scheme, racket
+
+SEVERITY
+warning
+
+FAILING EXAMPLE
+(if (ready?) (go))
+
+EXPECTED FIX
+(when (ready?) (go))
+#+end_src
+
+* What is checked, and what is not
+:PROPERTIES:
+:CUSTOM_ID: limits
+:END:
+
+"Correct" here means decidable, and the list of decidable questions is short.
+
+| Question                                    | Answered by            | Can the answer be wrong?                                   |
+|---------------------------------------------+------------------------+------------------------------------------------------------|
+| Does this file parse?                       | the reader             | no -- but it recovers, and reports where it stopped        |
+| Is the layout the canonical one?            | the formatter          | no -- it is a fixed point                                  |
+| Does a rule's condition hold?               | the rule set           | a rule can be a suggestion, and thresholds are settings    |
+| Is a name bound, is a call's arity right?  | the rules; the compiler, if asked | what a rule can see in the file, or what the dialect's compiler can see |
+| Does the program do what was meant?         | nothing here           | sift never decides what the code means                     |
+
+The fourth row is narrower than it looks: ~call-arity~ answers for a definition
+in the same file, ~--compiler~ answers for the names and calls a compiler can
+see, and a question neither can answer is not answered rather than answered
+plausibly.
+
+A green run is therefore the sentence "this parses, this layout is the
+formatter's, and no rule fired at the severity asked for".  It is not the
+sentence "the program is right", and a tool that claimed the second would be
+believed exactly once.
+
+The fixes keep the honest version of the same line.  A rule's fix replaces one
+range, and every fix of a run is discarded if together they would introduce a
+parse error.  So ~sift fix~ either writes a file that parses, or writes nothing
+and reports the findings it started with; there is no half-applied middle.
+
+~--compiler~ adds the dialect's own compiler as a second opinion -- an unbound
+name, a call with the wrong number of arguments, a free variable in a
+byte-compiled file.  It is off by default for a reason and a fact.  It runs
+another program, and a compiler expands macros, so compiling a file runs the code
+those macros contain: do not point it at code you would not run.  And a missing
+compiler is a deployment fact rather than a finding.
+
+* Lost in parentheses
+:PROPERTIES:
+:CUSTOM_ID: parens
+:END:
+
+The failure a model actually has in a Lisp file is not a wrong idea about
+recursion.  It is text that stopped being a tree: a missing closer, an extra
+one, a bracket that means a clause in one dialect and a vector in the next, a
+datum comment read as a line comment.  sift answers all of those with a
+position, and refuses to repair them.
+
+A file whose delimiters do not balance is reported at the form that is still
+open, and nothing is written:
+
+#+begin_src shell
+$ cat broken.scm
+(define (f)
+  (+ 1 2)
+
+$ sift format --write broken.scm; echo $?
+broken.scm:1:1: error: [reader] unterminated form: the file ends before this form is closed
+sift: broken.scm has parse errors; nothing was written (see --force)
+2
+#+end_src
+
+The lint question still answers, because a report is useful exactly when the
+file is broken: ~sift lint broken.scm~ reports ~unmatched-parens~ at 1:1 and
+exits 1.  ~--force~ formats the balanced prefix and copies the unbalanced tail
+unchanged, which is a deliberate last resort and not a repair.
+
+The dialect decides what the characters mean, and sift detects it from the
+extension, the shebang, a marker in the first two hundred lines, ~--dialect~, or
+the identifier a language client sends.  A square bracket is a Scheme clause
+list and an Emacs Lisp vector; ~#;~ comments out the datum after it, not the rest
+of the line; ~#| ... |#~ nests; ~#\a~ is a character where ~?a~ is one; and a
+~#lang~ line opens a Racket module and means nothing anywhere else.  A model
+that treats any of those as line-oriented syntax produces a file sift reports,
+rather than a file sift quietly rewrites into a different program.
+
+The formatter moves whitespace and closing delimiters and nothing else: it never
+invents a delimiter, never renames, and never reorders unless ~--sort~ is asked
+for.  A "repair" therefore cannot become a silent change.  It can only show up as
+a diff a person reads -- and because indentation is structural, a misplaced
+parenthesis that still parses shows up as a wrong column, which is the shape a
+reviewer is looking for.
+
+Suppression follows the same rule.  A rule is silenced with a comment beside the
+code it objects to, ~;; sift:disable-next-line rule~, so an agent that silences
+a finding leaves a trace in the diff rather than an entry in a configuration
+file nobody reads.
+
+* For people first
+:PROPERTIES:
+:CUSTOM_ID: humans
+:END:
+
+The properties an agent leans on are the properties a reviewer needs, which is
+why the tool is not optimized for either of them separately.  A diff whose hunks
+are the change, a comment that stays where it was, a finding that names a rule
+and a reason, an editor that answers with the same computations as the pipeline:
+none of that is an AI feature, and all of it is what makes an agent's output
+reviewable.
+
+sift expands no macro, infers no intent and renames nothing on its own: a
+rename in the language server happens only when an editor asks for one, and
+~--compiler~ is the one option that runs another program.  That is not modesty.
+A checker that decided would be useless on the first project it had never seen,
+and an agent's suggestion that the tool "clean up" the file is a suggestion that
+cannot be reviewed.
+
+The human stays the author of record.  [[file:../AI_POLICY.md][AI_POLICY.md]] says what an agent may do
+here -- explore, plan, test, commit, and cut a release -- and what it may not:
+merge or release on a red suite, weaken a test, or touch the licence without a
+person's agreement.  Tests come first, and the merge gate is the one a person
+would have run.  [[file:../CONTRIBUTING.md][CONTRIBUTING.md]] is the short version of the same rules.
+
+* Reproducible answers: Guix and Nix
+:PROPERTIES:
+:CUSTOM_ID: reproducible
+:END:
+
+The answer is a function of the text, the dialect and the rule set.  The rules
+are in the source; the interpreter is not.  sift is Scheme loaded by whichever
+Guile is present, so a toolchain that is pinned is part of the answer being
+pinned.  ~sift doctor~ reports exactly what a run is: the Guile it loaded, the
+library, the number of rules, the dialects, and the configuration layer that
+won.
+
+** Guix
+:PROPERTIES:
+:CUSTOM_ID: guix
+:END:
+
+#+begin_src shell
+guix shell -f guix.scm -- sift version          # the checkout, built
+guix build -f guix.scm                          # or just the store path
+guix time-machine --channels=channels.scm -- shell -f guix.scm -- sift version
+guix time-machine --channels=channels.scm -- shell -m manifest.scm
+#+end_src
+
+Three files, three jobs.  ~guix.scm~ is the package, built from the checkout,
+with Guile as its only runtime input.  ~channels.scm~ pins the Guix commit and
+the jointhefreeworld channel commit.  ~manifest.scm~ is the development
+environment, and it pins the test framework to the release the suite is written
+against rather than to whatever the channel happens to carry.
+
+~guix shell -f guix.scm~ builds with the Guix you have.  The project's own gates
+use the pinned one: ~maak test~, ~maak check~ and the release all go through
+~guix time-machine --channels=channels.scm -- shell -m manifest.scm~, and
+~time-machine ... shell -f guix.scm~ is the same pin for a single run.  An agent
+that runs its commands in the same shell is running the project's own commands,
+with the project's own interpreter, which is the closest thing to a guarantee
+that "it passed here" and "it passed there" are the same sentence.  ~guix
+install sift~ from the channel is the installed form; [[file:installation.org][installation.org]] has the
+rest of it.
+
+** Nix
+:PROPERTIES:
+:CUSTOM_ID: nix
+:END:
+
+#+begin_src shell
+nix run .#sift -- ci .                  # in a checkout
+nix build .#sift && ./result/bin/sift check .
+nix develop --command ./bin/sift version # Guile on PATH; the checkout is the tool
+nix build .#docker                      # a loadable image, on Linux
+nix run "git+https://github.com/jjba23/sift?rev=$(git rev-parse HEAD)" -- version
+#+end_src
+
+~flake.lock~ pins nixpkgs; ~default.nix~ is the derivation, and it reads the
+version from ~src/sift/records.scm~ rather than restating it, so a second
+expression cannot drift.  Its own check is the cheapest end-to-end test there
+is: ~./bin/sift version~ and ~./bin/sift check src/sift/records.scm~.  The flake
+exposes the package, the app, the development shell, the checks and the Docker
+image, on Linux and macOS -- the image is the one output that is Linux only,
+because an image is.
+
+A ~rev=~ pins sift itself.  Without one, ~nix run git+https://github.com/jjba23/sift~
+follows the branch, which is a fine way to try the latest and a bad way to make
+a claim about a release.
+
+** Containers, Homebrew and the distributions
+:PROPERTIES:
+:CUSTOM_ID: packaging
+:END:
+
+#+begin_src shell
+docker build --tag sift .                                  # or podman build
+docker run --rm --volume "$PWD:/src" sift ci .
+#+end_src
+
+The image holds Guile, the library and the launcher, and nothing else: there is
+no build step inside it, because a Scheme program has none.  The entry point is
+sift and the working directory is ~/src~, so the arguments after the image are
+sift's arguments and a mounted tree is the tree it reads.  ~nix build .#docker~
+writes the same image without an engine, as a tarball ~docker load~ accepts.
+
+The other routes exist for the machine that has neither Guix nor Nix.  The
+Homebrew tap in this repository is a formula that pins the release archive and
+its ~sha256~ and points the launcher at the Guile it installed.  The recipes in
+[[file:../packaging/][packaging/]] build the release archive the way each distribution builds a package:
+Debian's with ~dpkg-buildpackage~, openSUSE's with ~rpmbuild~ or ~osc~, Void's
+with ~xbps-src~.  Each installs the modules, the byte-compiled copies Guile
+loads instead of compiling them, the launcher, the guide and the manual page.
+[[file:installation.org][installation.org]] has every command.
+
+The point for an agent is not that the package manager is fashionable.  It is
+that a command run in a pinned shell, a command run in CI and a command a person
+types are the same command.  A disagreement is then a fact about the file,
+which is the only kind of disagreement a checker should have.  The one caveat is
+navigation: the language server also reads the standard library the machine has
+installed, so that half is pinned only as far as the shell is; ~stdlib: false~
+in ~sift.yaml~ makes the project the whole answer, and the formatter and the
+linter answer from the file alone either way.
+
+* Where to read on
+:PROPERTIES:
+:CUSTOM_ID: further
+:END:
+
+- [[file:cli.org][cli.org]] -- every command, every option and every exit status.
+- [[file:language-server.org][language-server.org]] -- what the editor is told, including the code actions
+  that apply a fix.
+- [[file:editors.org][editors.org]] -- Emacs, Neovim, Vim, VS Code, the hooks, the CI shapes and
+  dprint.
+- [[file:design.org][design.org]] -- the propositions, and the refusals that follow from them.
+- [[file:installation.org][installation.org]] -- every way sift arrives, and how each is verified.
+
+Back to the [[file:../README.org][README]].

@@ -217,15 +217,15 @@ file was read."
        #:verbose? #t))
 
 (define (docs)
-  "Regenerate the reference: doc/rules.org, and the API chapter beside it.
+  "Regenerate the reference: docs/rules.org, and the API chapter beside it.
 
 The rule catalogue is not written by hand: a rule that exists is in the
 document, and the test suite fails when the two disagree.
 
 The API chapter is the other half.  Dokgen reads the modules rather than their
 text, so every exported procedure that has a docstring is in the reference; it
-writes Texinfo to doc/api, and texi2any renders that one page to doc/api-dist.
-Both of those are cleared first -- doc/ also holds the hand-written pages (this
+writes Texinfo to docs/api, and texi2any renders that one page to docs/api-dist.
+Both of those are cleared first -- docs/ also holds the hand-written pages (this
 project's manual), and a task that emptied the directory would take them with
 it, but a page or a diagram left in the output from a build that no longer
 produces it would be published by `maak deploy'.
@@ -235,35 +235,35 @@ with, and a directory of diagrams for the docstrings that carry one; Texinfo
 copies neither, so both are put beside the page that points at them."
   (run-guile
    "(use-modules (sift catalogue)) (call-with-output-file catalogue-file (lambda (port) (display (catalogue->org) port)))")
-  (delete-file-recursively "doc/api")
-  (delete-file-recursively "doc/api-dist")
+  (delete-file-recursively "docs/api")
+  (delete-file-recursively "docs/api-dist")
   (time-machine-manifest-shell
    (list "dokgen" "api"
-         "--destination" "doc/api"
+         "--destination" "docs/api"
          "./src/sift")
    #:verbose? #t)
-  (mkdir-p "doc/api-dist")
+  (mkdir-p "docs/api-dist")
   (time-machine-manifest-shell
    (list "texi2any" "-v" "--html" "--no-split"
          (~ "--css-ref=~a" api-docs-css-url)
-         "-I" "doc/api"
+         "-I" "docs/api"
          "-c" (shell-quote
                (string-append
                 "EXTRA_HEAD="
                 "<link rel=\"stylesheet\" href=\"dokgen.css\">"
                 "<script src=\"dokgen.js\" defer></script>"))
-         "-o" "doc/api-dist/index.html"
-         "./doc/api/index.texi")
+         "-o" "docs/api-dist/index.html"
+         "./docs/api/index.texi")
    #:verbose? #t)
   ;; `dokgen' writes the stylesheet, the script, the bundled Mermaid and the
   ;; chapter's index beside the Texinfo, and `texi2any' copies none of them, so
   ;; the names are read off the directory rather than listed here.
   (for-each (lambda (name)
-              (cp (~ "doc/api/~a" name) "doc/api-dist"
+              (cp (~ "docs/api/~a" name) "docs/api-dist"
                   #:force? #t #:verbose? #t))
-            (scandir "doc/api" (lambda (name) (string-prefix? "dokgen" name))))
-  (when (file-exists? "doc/api/diagrams")
-    (cp "doc/api/diagrams" "doc/api-dist" #:force? #t #:verbose? #t)))
+            (scandir "docs/api" (lambda (name) (string-prefix? "dokgen" name))))
+  (when (file-exists? "docs/api/diagrams")
+    (cp "docs/api/diagrams" "docs/api-dist" #:force? #t #:verbose? #t)))
 
 ;; Where the reference is published.  jointhefreeworld.org serves
 ;; /srv/http/jointhefreeworld.org/api-docs/<name>/ as
@@ -288,10 +288,10 @@ module that was renamed does not leave a page on the server beside the one that
 replaced it, and the build is removed afterwards: what the tree keeps is the
 source."
   (docs)
-  (log-info "publishing doc/api-dist to ~a" api-docs-deploy-directory)
+  (log-info "publishing docs/api-dist to ~a" api-docs-deploy-directory)
   (delete-file-recursively api-docs-deploy-directory)
-  (cp "doc/api-dist" api-docs-deploy-directory)
-  (delete-file-recursively "doc/api-dist"))
+  (cp "docs/api-dist" api-docs-deploy-directory)
+  (delete-file-recursively "docs/api-dist"))
 
 (define (diagrams)
   "Render every mermaid source under resources/diagrams to the SVG beside it.
@@ -550,18 +550,17 @@ behind is a build directory the next deploy might copy."
     ;; not a version and cannot be: it is written from the published archive
     ;; once the tag exists, which is the step after `maak release'.
     ("Formula/sift.rb" . "v~a")
-    ("README.org" . "v~a")
-    ;; The release badge is the version as a reader sees it first, and the one
-    ;; quotation nobody remembers to bump: the shield URL spells it
-    ;; `release-1.4.0', with no `v' for a shape to match.
-    ("README.org" . "release-~a")
     ;; The `sift doctor' transcript a reader compares their own machine to, and
     ;; the name of the extension the packaging command writes: both are the
     ;; version as a reader sees it, not as a tag.
-    ("README.org" . "sift ~a")
-    ("doc/editors.org" . "v~a")
-    ("doc/editors.org" . "sift ~a")
-    ("doc/editors.org" . "sift-~a")
+    ("docs/tutorial.org" . "sift ~a")
+    ("docs/editors.org" . "v~a")
+    ("docs/editors.org" . "sift ~a")
+    ("docs/editors.org" . "sift-~a")
+    ;; The distribution recipes are commands, and a command that names the
+    ;; release it builds is a command that goes stale: both of them open with
+    ;; `version=X.Y.Z'.
+    ("docs/installation.org" . "version=~a")
     (".pre-commit-hooks.yaml" . "v~a")
     ("action.yml" . "v~a")
     (".github/workflows/sift.yml" . "v~a")
@@ -977,25 +976,22 @@ over general advice, and the narrowest rule here wins over the broadest.
   '(
     ("action.yml" . "jjba23/sift@v([0-9]+\\.[0-9]+\\.[0-9]+)")
     (".pre-commit-hooks.yaml" . "rev: v([0-9]+\\.[0-9]+\\.[0-9]+)")
-    ("README.org" . "sift ([0-9]+\\.[0-9]+\\.[0-9]+)")
-    ("README.org" . "jjba23/sift@v([0-9]+\\.[0-9]+\\.[0-9]+)")
+    ("docs/tutorial.org" . "sift ([0-9]+\\.[0-9]+\\.[0-9]+)")
     ;; The samples a reader copies pin the tag they were written against: the
     ;; action's `uses', the reusable workflow's `uses' and the pre-commit
     ;; `rev'.  They are matched by their own wording rather than by a bare
     ;; `vX.Y.Z', because a page that names a version of something else is not a
     ;; quotation of this one.
-    ("README.org" . "jjba23/sift/\\.github/workflows/sift\\.yml@v([0-9]+\\.[0-9]+\\.[0-9]+)")
-    ("README.org" . "rev: v([0-9]+\\.[0-9]+\\.[0-9]+)")
-    ;; The distribution recipes in the README are commands, and a command that
-    ;; names the release it builds is a command that goes stale: both of them
-    ;; open with `version=X.Y.Z'.
-    ("README.org" . "version=([0-9]+\\.[0-9]+\\.[0-9]+)")
-    ("doc/editors.org" . "sift ([0-9]+\\.[0-9]+\\.[0-9]+)")
-    ("doc/editors.org" . "jjba23/sift@v([0-9]+\\.[0-9]+\\.[0-9]+)")
-    ("doc/editors.org" . "jjba23/sift/\\.github/workflows/sift\\.yml@v([0-9]+\\.[0-9]+\\.[0-9]+)")
-    ("doc/editors.org" . "rev: v([0-9]+\\.[0-9]+\\.[0-9]+)")
+    ("docs/editors.org" . "sift ([0-9]+\\.[0-9]+\\.[0-9]+)")
+    ("docs/editors.org" . "jjba23/sift@v([0-9]+\\.[0-9]+\\.[0-9]+)")
+    ("docs/editors.org" . "jjba23/sift/\\.github/workflows/sift\\.yml@v([0-9]+\\.[0-9]+\\.[0-9]+)")
+    ("docs/editors.org" . "rev: v([0-9]+\\.[0-9]+\\.[0-9]+)")
     ;; The extension the packaging command writes is named for the release.
-    ("doc/editors.org" . "sift-([0-9]+\\.[0-9]+\\.[0-9]+)\\.vsix")
+    ("docs/editors.org" . "sift-([0-9]+\\.[0-9]+\\.[0-9]+)\\.vsix")
+    ;; The distribution recipes are commands, and a command that names the
+    ;; release it builds is a command that goes stale: both of them open with
+    ;; `version=X.Y.Z'.
+    ("docs/installation.org" . "version=([0-9]+\\.[0-9]+\\.[0-9]+)")
     (".github/workflows/sift.yml" . "sift\\.yml@v([0-9]+\\.[0-9]+\\.[0-9]+)")
     ;; The two editor packages state the version their own loader reads.
     ("emacs/sift.el" . "Version: ([0-9]+\\.[0-9]+\\.[0-9]+)")
@@ -1008,7 +1004,7 @@ over general advice, and the narrowest rule here wins over the broadest.
     ;; The rule catalogue is generated from the same records, and names the
     ;; version in the sentence that counts the rules; `maak docs' rewrites it
     ;; whole, which a release cannot wait for.
-    ("doc/rules.org" . "rules in sift ([0-9]+\\.[0-9]+\\.[0-9]+)")))
+    ("docs/rules.org" . "rules in sift ([0-9]+\\.[0-9]+\\.[0-9]+)")))
 
 ;; The file the release notes are kept in, the level its release headings are
 ;; written at, and the heading its notes sit under.  #f when the repository

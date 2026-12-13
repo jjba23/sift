@@ -59,7 +59,7 @@ do_install() {
 	vlicense LICENSE
 	vinstall README.org 644 usr/share/doc/sift
 	vmkdir usr/share/doc/sift
-	vcopy doc usr/share/doc/sift
+	vcopy docs usr/share/doc/sift
 	vcopy resources usr/share/doc/sift
 	# Editor support: files a reader copies into their own editor, never
 	# something the formatter loads.

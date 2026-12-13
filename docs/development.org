@@ -32,7 +32,7 @@ maak check         # compile every module, so a syntax error fails the build
 maak self-check    # sift's own sources are formatted by sift
 maak fixture-check # the golden corpus still round-trips, byte for byte
 maak web-check     # the browser build runs every operation, not only compiles
-maak docs          # regenerate doc/rules.org and the API reference
+maak docs          # regenerate docs/rules.org and the API reference
 maak deploy        # publish the API reference to jointhefreeworld.org
 maak bench         # time the reader, the formatter and every checker
 #+end_src
@@ -129,7 +129,7 @@ Two jobs, because a gate and a deployment are two different questions:
   ~maak self-check~, ~maak fixture-check~, ~maak web-check~,
   ~maak emacs-check~ and ~maak emacs-test~, and it compiles the browser build
   with ~maak web~ on the way.  That is what ~maak release~ runs, minus ~docs~ --
-  the suite already fails when ~doc/rules.org~ is not what the rules produce.
+  the suite already fails when ~docs/rules.org~ is not what the rules produce.
   It runs on a push to ~trunk~, on a pull request against it, and on a
   dispatch, so a branch is judged before it lands rather than after it fails.
   A pull request from a fork is skipped, because the daemon clones the
@@ -241,12 +241,16 @@ benchmarks/         the benchmarks, run by Veritas and printed by its reporter
 emacs/              the Emacs package and its ERT suite
 editors/            the Neovim, Vim and VS Code integrations, with their tests
 assets/             the logo, the app icon set and the demo recording
-doc/                style.org (the reasoning), rules.org (generated),
+docs/                style.org (the reasoning), rules.org (generated),
                     formatting.org (the formatter), linting.org (the rules
-                    runner), editors.org (every editor), emacs.org (the Emacs
-                    package), cli.org (the command line),
-                    language-server.org (the protocol),
+                    runner), editors.org (every editor and pipeline),
+                    emacs.org (the Emacs package), cli.org (the command
+                    line), language-server.org (the protocol),
                     configuration.org (the settings), design.org (why),
+                    installation.org (every way it arrives),
+                    tutorial.org (a first session),
+                    agents.org (AI, agents and reproducible tooling),
+                    web.org (the browser build),
                     contributing.org (adding a rule or a dialect),
                     development.org (this page)
 packaging/          the recipes each distribution builds, and the manual page

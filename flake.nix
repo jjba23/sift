@@ -10,7 +10,7 @@
 #
 #   nix run git+https://github.com/jjba23/sift -- version
 #   nix build .#sift && ./result/bin/sift check .
-#   nix develop          # a shell with sift on PATH and the library on it
+#   nix develop          # a shell with Guile, where bin/sift is the tool
 #
 # The derivation is `default.nix`, which is also what the nix-jointhefreeworld
 # flake calls: this file is a way in, not a second expression that could drift

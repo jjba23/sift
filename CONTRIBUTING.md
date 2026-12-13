@@ -13,7 +13,7 @@ whitespace, without losing a byte: every comment, blank line and reader prefix
 comes back exactly as it was read.  It is one Scheme program — a formatter, a
 linter and a language server — under the MIT license, and it has no build step.
 
-The long form of this page is [`doc/contributing.org`](doc/contributing.org):
+The long form of this page is [`docs/contributing.org`](docs/contributing.org):
 the five steps a rule takes, the ten a dialect takes, and what the suite
 checks of each.  This page is the front door.
 
@@ -42,13 +42,13 @@ compile.
 | `src/sift/cli.scm` | arguments, dispatch, exit codes |
 | `tests/checkers/` | one suite per rule |
 | `tests/reader-*.scm`, `format-*.scm`, `lint-*.scm` | one suite per dialect per job |
-| `doc/` | the manual: style, rules (generated), formatting, CLI, LSP, design |
+| `docs/` | the manual: installation, tutorial, style, rules (generated), formatting, CLI, LSP, web, design |
 | `web/` | sift compiled to WebAssembly, and the editor page around it |
 | `emacs/`, `editors/` | the Emacs package, the Neovim/Vim and VS Code integrations |
 
 ## Adding a rule
 
-The short version; [`doc/contributing.org`](doc/contributing.org) has the
+The short version; [`docs/contributing.org`](docs/contributing.org) has the
 reasons and a worked example.
 
 1. Take the next free code in `rule-codes` in `src/sift/records.scm` — codes
@@ -60,9 +60,9 @@ reasons and a worked example.
    known line and column, a case per dialect the rule claims, and — if it has a
    fix — the fixed text plus a re-lint that must find nothing.  Iterate with
    `maak test-suite tests/checkers/<rule-name>.scm`.
-4. Run `maak docs` to regenerate `doc/rules.org`.
+4. Run `maak docs` to regenerate `docs/rules.org`.
 5. State the new count where the project states it: the README,
-   `doc/linting.org`, `web/README.org` and `VISION.md`.
+   `docs/linting.org`, `web/README.org` and `VISION.md`.
 
 `tests/catalogue.scm` fails, by name, when one of those is missing — including
 a rule that no test mentions.

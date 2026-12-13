@@ -130,7 +130,7 @@ line-length
 The complete list of keys, with their defaults and the flags that override
 them, is what ~sift config show~ prints, and every key is documented by
 ~sift config explain KEY~.  The Emacs package carries its own settings, listed
-in [[file:emacs.org::#emacs-settings][doc/emacs.org]].
+in [[file:emacs.org::#emacs-settings][docs/emacs.org]].
 
 * Running sift in parallel
 :PROPERTIES:

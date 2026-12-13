@@ -9,9 +9,9 @@
 ;; generated from the checker records -- the same records `list-checkers'
 ;; prints and the driver runs -- so it cannot describe a rule that does not
 ;; exist, and a rule that is added cannot escape it: the test suite compares
-;; `doc/rules.org' with what this module produces and fails when they differ.
+;; `docs/rules.org' with what this module produces and fails when they differ.
 ;;
-;; The prose that explains *why* a rule exists is in doc/style.org, written
+;; The prose that explains *why* a rule exists is in docs/style.org, written
 ;; by hand; what is here is the part that must not drift: the codes, the
 ;; dialects, the severities, the examples and the fixes.
 
@@ -33,7 +33,7 @@
             backticks->org
             table-cell))
 
-(define catalogue-file "doc/rules.org")
+(define catalogue-file "docs/rules.org")
 
 ;;; ===== Org markup =====
 

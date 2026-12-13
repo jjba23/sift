@@ -47,7 +47,7 @@ is added and it has to be settled what that rule may do.
    language server answers the requests in
    [[file:language-server.org][the language server page]] and answers the others
    with "method not found".
-   [[file:../README.org::#web][The browser build]] has no project to read, so
+   [[file:web.org][The browser build]] has no project to read, so
    the two rules that need one say nothing at all.  A refusal is a feature
    when the only alternative is a plausible lie.
 
@@ -55,7 +55,7 @@ is added and it has to be settled what that rule may do.
    same finding in five output formats and over LSP, a rule is a record before
    it is a document, and every integration in this repository is a thin wrapper
    over the program rather than a second implementation of it.  The same
-   argument makes [[file:../README.org::#web][the browser]] a compile of the
+   argument makes [[file:web.org][the browser]] a compile of the
    same modules and not a JavaScript rewrite: two implementations of a style
    are two styles.
 
