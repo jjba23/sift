@@ -23,6 +23,7 @@
   #:use-module (ice-9 format)
   #:use-module (ice-9 popen)
   #:use-module (ice-9 rdelim)
+  #:use-module (ice-9 threads)
   #:use-module (ice-9 textual-ports)
   #:use-module (ice-9 binary-ports)
   #:use-module (rnrs bytevectors)
@@ -2335,4 +2336,23 @@ The files the index tests write are `file-N.scm` and each of them defines
              (symbols (json-ref (answer-to (cdr result) 2) "result")))
         (assert-equal #:expect 1 #:got (vector-length symbols))
         (assert-equal #:expect "square"
-          #:got (json-ref (vector-ref symbols 0) "name"))))))
+          #:got (json-ref (vector-ref symbols 0) "name"))))
+
+    (test "a finished second pass is not kept waiting to be joined"
+      ;; The exit path joins the passes still running.  A finished one left in
+      ;; that list keeps its closure -- the buffer text it read -- alive for
+      ;; the rest of the session, so the server grows with every keystroke.
+      (let* ((module (resolve-module '(sift lsp)))
+             (spawn (module-ref module 'spawn-deep-thread!))
+             (running (lambda () (length (module-ref module '*deep-threads*))))
+             (gate (make-mutex)))
+        (lock-mutex gate)
+        (let ((thread (spawn (lambda () (lock-mutex gate)))))
+          (assert-equal #:expect 1
+            #:got (running)
+            #:name "a pass still running is what the exit path joins")
+          (unlock-mutex gate)
+          (join-thread thread)
+          (assert-equal #:expect 0
+            #:got (running)
+            #:name "a pass that finished left nothing behind"))))))
