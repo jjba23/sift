@@ -213,18 +213,17 @@ real executable over every module in the tree."
    "set -eu\nfind src tests benchmarks -name '*.scm' -not -path 'tests/fixtures/*' -print0 | xargs -0 ./bin/sift check"))
 
 (define (fmt)
-  "Format sift's own sources with sift.
+  "Format sift's own sources with the sift the project's tools run.
 
 The tool formats itself: a formatter that cannot read its own project is not
-one to trust with anyone else's.
+one to trust with anyone else's.  The formatter is the pinned one -- the same
+`./bin/sift' that `self-check' and the pipeline ask -- because a tree formatted
+with one sift and checked with another is a diff the gate then refuses.
 
-`run' starts `sh' with the script as one word already, so the script is handed
-over as written -- quoting it here would make the shell read the quotes as part
-of the command name and fail with \"No such file or directory\" before the first
-file was read."
-  (run (list "sh" "-c"
-             "set -eu\nfind src tests benchmarks -name '*.scm' -not -path 'tests/fixtures/*' -print0 | xargs -0 ./bin/sift format --write")
-       #:verbose? #t))
+`run-script' hands the script to `sh -c' inside the manifest shell as one word,
+so the pipes, the `;' and the `-not' keep their meaning."
+  (run-script
+   "set -eu\nfind src tests benchmarks -name '*.scm' -not -path 'tests/fixtures/*' -print0 | xargs -0 ./bin/sift format --write"))
 
 (define (docs)
   "Regenerate the reference: docs/rules.org, and the API chapter beside it.
@@ -1034,7 +1033,10 @@ over general advice, and the narrowest rule here wins over the broadest.
 (define spec-file "packaging/opensuse/sift.spec")
 
 ;; What has to pass before the release commit is made, as tasks of this file.
-(define release-gate '("test"))
+;; The CI job runs these and calls them its gates; a release that skipped one
+;; shipped a tree the pipeline rejected, so the list is the pipeline's list and
+;; not a shorter one.
+(define release-gate '("test" "check" "self-check" "fixture-check"))
 
 ;; #t when the tag workflow publishes the release itself, with the artefacts
 ;; that repository ships; #f when `maak release' opens it on the forge.
