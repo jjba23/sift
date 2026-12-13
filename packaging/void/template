@@ -21,7 +21,7 @@ license="MIT"
 homepage="https://github.com/jjba23/sift"
 archs="x86_64* i686* aarch64* armv7l*"
 distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
-checksum=15c44e6fd18a3651261d18fb1d4bc95e4e68c48baef44abaf6ff8e22a0ade8dd
+checksum=c077f1df70bb7d7317842cc9bac217142ba8011711e772c86129fb71ac5c0530
 
 # Guile reads a module from its site directory and its compiled form from the
 # site-ccache; with the `/usr' prefix this distribution installs under, those
