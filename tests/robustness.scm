@@ -73,6 +73,7 @@
     "(unless)"
     "(if)"
     "(do)"
+    "(define (f a : b) \"Doc.\" a)"
     "(λ (x) x)"))
 
 (define dialects '(scheme racket elisp cl))

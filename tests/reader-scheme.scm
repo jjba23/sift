@@ -65,6 +65,14 @@
       (assert-equal #:expect '(symbol keyword number number string character)
         #:got (kind-of-thing "foo :key 42 3/4 \"s\" #\\a")))
 
+    (test "a lone colon is a symbol with no package marker"
+      ;; `:' names nothing, so it is not a keyword -- and the marker the reader
+      ;; kept for it was `#<unspecified>', which every `string=?' over a marker
+      ;; crashed on
+      (let ((node (car (read-sexps-node ":"))))
+        (assert-equal #:expect '(symbol #f)
+          #:got (list (node-atom-type node) (node-package-marker node)))))
+
     (test "a list is a list of its elements"
       (assert-equal #:expect '((a b (c d)))
         #:got (read-sexps "(a b (c d))")))

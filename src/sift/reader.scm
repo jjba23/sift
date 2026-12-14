@@ -733,12 +733,16 @@ promise what the escaping means without expanding it."
 
 `foo:bar' has the marker \"foo:\" and `foo::bar' the marker \"foo::\"; both
 are distinct spellings of a symbol and the reader keeps them apart.  An
-uninterned symbol `#:foo' carries the marker \"#:\"."
+uninterned symbol `#:foo' carries the marker \"#:\".
+
+A colon at the very front is the keyword spelling `:key', not a qualifier, and
+the bare `:' is no keyword at all: neither has a marker, and answering one is
+what keeps a marker either a string or `#f'."
   (cond
     [(string-prefix? "#:" text) "#:"]
     [(string-index text #\:)
      (let ((at (string-index text #\:)))
-       (when (> at 0)
+       (and (> at 0)
          (if (and (< (+ at 1) (string-length text))
                (char=? (string-ref text (+ at 1)) #\:))
            (substring text 0 (+ at 2))
