@@ -2355,4 +2355,19 @@ The files the index tests write are `file-N.scm` and each of them defines
           (join-thread thread)
           (assert-equal #:expect 0
             #:got (running)
-            #:name "a pass that finished left nothing behind"))))))
+            #:name "a pass that finished left nothing behind"))))
+
+    (test "an instant pass never slips past the spawner's registration"
+      ;; Registering after `call-with-new-thread' leaves a window: a pass that
+      ;; ends before the parent conses used to be consed on and never removed.
+      ;; The previous test gates its thread and cannot see that ordering.
+      (let* ((module (resolve-module '(sift lsp)))
+             (spawn (module-ref module 'spawn-deep-thread!))
+             (running (lambda () (length (module-ref module '*deep-threads*)))))
+        (let loop ((remaining 1000))
+          (when (positive? remaining)
+            (join-thread (spawn (lambda () #t)))
+            (loop (- remaining 1))))
+        (assert-equal #:expect 0
+          #:got (running)
+          #:name "a burst of passes that finish at once leaves nothing behind")))))

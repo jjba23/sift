@@ -1576,21 +1576,25 @@ Only a pass still running is kept in @code{*deep-threads*}: a finished one
 would keep its closure -- the buffer text it was reading and everything the
 pass built from it -- alive for the rest of the session, which is a server
 whose heap grows with every keystroke.  The thread unregisters itself whether
-@var{thunk} returns or raises."
-  (let ((thread
-         (call-with-new-thread
-          (lambda ()
-            (dynamic-wind
-              (lambda () #f)
-              thunk
-              (lambda () (forget-deep-thread! (current-thread))))))))
-    (with-mutex *deep-lock*
-                (set! *deep-threads* (cons thread *deep-threads*))
-                ;; The thread can be done before it is registered, and then its
-                ;; own unregistration came first: this is the one that undoes it.
-                (when (thread-exited? thread)
-                  (set! *deep-threads* (delq thread *deep-threads*))))
-    thread))
+@var{thunk} returns or raises.
+
+The thread waits on @var{gate} until the spawner has registered it, so it
+cannot finish and unregister before it was registered."
+  (let ((gate (make-mutex)))
+    (lock-mutex gate)
+    (let ((thread
+           (call-with-new-thread
+            (lambda ()
+              (lock-mutex gate)
+              (unlock-mutex gate)
+              (dynamic-wind
+                (lambda () #f)
+                thunk
+                (lambda () (forget-deep-thread! (current-thread))))))))
+      (with-mutex *deep-lock*
+                  (set! *deep-threads* (cons thread *deep-threads*)))
+      (unlock-mutex gate)
+      thread)))
 
 (define (with-lint-lock thunk)
   "Call @var{thunk} with the linter to itself.
