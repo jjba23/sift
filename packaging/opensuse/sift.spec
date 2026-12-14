@@ -20,7 +20,7 @@
 %global debug_package %{nil}
 
 Name:           sift
-Version:        1.46.3
+Version:        1.46.4
 Release:        0
 Summary:        Formatter and linter for Scheme, Racket, Emacs Lisp and Common Lisp
 License:        MIT
@@ -104,6 +104,8 @@ sed -i "s|\"\$here/../src\"|\"$SITE_PATH\"|" %{buildroot}%{_bindir}/sift
 %{_libdir}/guile/3.0/site-ccache/sift
 
 %changelog
+* Mon Dec 14 2026 Josep Bigorra <jjbigorra@gmail.com> - 1.46.4
+- A file with a bare `:' in a parameter list crashed `sift lint' in `docstring-texinfo': the reader kept `#<unspecified>' as that atom's package marker, and every `string=?' over a marker died on it. A colon at the front of a name is no package marker now.
 * Sun Dec 13 2026 Josep Bigorra <jjbigorra@gmail.com> - 1.46.3
 - The formatter and the language server read and write source files as UTF-8 by name, so a Guile whose locale did not install no longer turns the © of a copyright line or a non-ASCII string literal into ?? on `sift format --write`. A regression test runs the launcher under LC_ALL=C. `maak fmt` now formats with the pinned sift, and `maak release` runs the checks the pipeline runs -- test, check, self-check and fixture-check -- before it commits and tags, so a release cannot ship a tree CI rejects.
 * Sun Dec 13 2026 Josep Bigorra <jjbigorra@gmail.com> - 1.46.2

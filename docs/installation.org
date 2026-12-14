@@ -102,7 +102,7 @@ is copied beside the sources before the build.  The source format is
 ~sift_<version>.orig.tar.gz~: that is the release archive, renamed.
 
 #+begin_src shell
-version=1.46.3
+version=1.46.4
 curl -LO "https://github.com/jjba23/sift/archive/refs/tags/v$version.tar.gz"
 mv "v$version.tar.gz" "sift_$version.orig.tar.gz"
 mkdir "sift-$version"
@@ -129,7 +129,7 @@ project.  ~rpmbuild~ installs nothing of its own, so the spec's BuildRequires
 are installed first:
 
 #+begin_src shell
-version=1.46.3
+version=1.46.4
 curl -L -o "sift-$version.tar.gz" \
   "https://github.com/jjba23/sift/archive/refs/tags/v$version.tar.gz"
 cp packaging/opensuse/sift.spec .

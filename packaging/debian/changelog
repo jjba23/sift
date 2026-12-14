@@ -1,3 +1,9 @@
+sift (1.46.4-1) unstable; urgency=medium
+
+  * A file with a bare `:' in a parameter list crashed `sift lint' in `docstring-texinfo': the reader kept `#<unspecified>' as that atom's package marker, and every `string=?' over a marker died on it. A colon at the front of a name is no package marker now.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 14 Dec 2026 15:44:13 +0100
+
 sift (1.46.3-1) unstable; urgency=medium
 
   * The formatter and the language server read and write source files as UTF-8 by name, so a Guile whose locale did not install no longer turns the © of a copyright line or a non-ASCII string literal into ?? on `sift format --write`. A regression test runs the launcher under LC_ALL=C. `maak fmt` now formats with the pinned sift, and `maak release` runs the checks the pipeline runs -- test, check, self-check and fixture-check -- before it commits and tags, so a release cannot ship a tree CI rejects.
