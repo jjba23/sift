@@ -1562,6 +1562,39 @@ dropped when the document the job read is no longer the one the editor has."
 
 (define *lint-lock* (make-mutex))
 (define *deep-threads* '())
+(define *deep-lock* (make-mutex))
+
+(define (forget-deep-thread! thread)
+  "Take @var{thread} out of what the exit path still has to join."
+  (with-mutex *deep-lock*
+              (set! *deep-threads* (delq thread *deep-threads*))))
+
+(define (spawn-deep-thread! thunk)
+  "Run @var{thunk} in a thread the exit path can join, and forget it after.
+
+Only a pass still running is kept in @code{*deep-threads*}: a finished one
+would keep its closure -- the buffer text it was reading and everything the
+pass built from it -- alive for the rest of the session, which is a server
+whose heap grows with every keystroke.  The thread unregisters itself whether
+@var{thunk} returns or raises.
+
+The thread waits on @var{gate} until the spawner has registered it, so it
+cannot finish and unregister before it was registered."
+  (let ((gate (make-mutex)))
+    (lock-mutex gate)
+    (let ((thread
+           (call-with-new-thread
+            (lambda ()
+              (lock-mutex gate)
+              (unlock-mutex gate)
+              (dynamic-wind
+                (lambda () #f)
+                thunk
+                (lambda () (forget-deep-thread! (current-thread))))))))
+      (with-mutex *deep-lock*
+                  (set! *deep-threads* (cons thread *deep-threads*)))
+      (unlock-mutex gate)
+      thread)))
 
 (define (with-lint-lock thunk)
   "Call @var{thunk} with the linter to itself.
@@ -1735,47 +1768,44 @@ otherwise queue a second one behind it."
                 (cached-compiler-diagnostics uri text dialect)
                 (compiler-in-flight? uri text dialect))
         (begin-compiler-run! uri text dialect)
-        (set! *deep-threads*
-              (cons
-               (call-with-new-thread
-                (lambda ()
-                  (catch #t
-                         (lambda ()
-                           (let* ((result (with-mutex *compiler-run-lock*
-                                                      (compile-text/status text
-                                                                           #:dialect dialect
-                                                                           #:file path
-                                                                           #:root root)))
-                                  (status (car result))
-                                  (found (cdr result)))
-                             (unless (eq? status 'ok)
-                               (compiler-notice! out uri status dialect))
-                             (when (eq? status 'ok)
-                               (with-mutex *compiler-lock*
-                                           (hash-remove! *compiler-notices* uri)))
-                             (remember-compiler-diagnostics! uri text dialect found)
-                             (end-compiler-run! uri)
-                             (let ((all (all-warnings config text
-                                                      #:dialect dialect
-                                                      #:uri uri)))
-                               (with-mutex
-                                *send-lock*
-                                (set! *deep-results*
-                                      (cons
-                                       (list
-                                        uri version
-                                        (list->vector
-                                         (append
-                                          (map (lambda (warning)
-                                                 (diagnostic-of warning text))
-                                               all)
-                                          (map compiler-diagnostic-json found)))
-                                        text)
-                                       *deep-results*))))))
-                         (lambda (key . arguments)
-                           (end-compiler-run! uri)
-                           #f))))
-               *deep-threads*))))))
+        (spawn-deep-thread!
+         (lambda ()
+           (catch #t
+                  (lambda ()
+                    (let* ((result (with-mutex *compiler-run-lock*
+                                               (compile-text/status text
+                                                                    #:dialect dialect
+                                                                    #:file path
+                                                                    #:root root)))
+                           (status (car result))
+                           (found (cdr result)))
+                      (unless (eq? status 'ok)
+                        (compiler-notice! out uri status dialect))
+                      (when (eq? status 'ok)
+                        (with-mutex *compiler-lock*
+                                    (hash-remove! *compiler-notices* uri)))
+                      (remember-compiler-diagnostics! uri text dialect found)
+                      (end-compiler-run! uri)
+                      (let ((all (all-warnings config text
+                                               #:dialect dialect
+                                               #:uri uri)))
+                        (with-mutex
+                         *send-lock*
+                         (set! *deep-results*
+                               (cons
+                                (list
+                                 uri version
+                                 (list->vector
+                                  (append
+                                   (map (lambda (warning)
+                                          (diagnostic-of warning text))
+                                        all)
+                                   (map compiler-diagnostic-json found)))
+                                 text)
+                                *deep-results*))))))
+                  (lambda (key . arguments)
+                    (end-compiler-run! uri)
+                    #f))))))))
 
 (define *deep-results* '())
 
@@ -1793,38 +1823,36 @@ source and per library; a client that did not gets the same lines in its log."
   (let ((progress? (session-progress? session)))
     (when progress?
       (with-mutex *send-lock* (progress-create! out)))
-    (let ((thread
-           (call-with-new-thread
-            (lambda ()
-              (catch #t
-                     (lambda ()
-                       (when progress?
-                         (with-mutex *send-lock*
-                                     (progress-begin! out "Indexing the standard library")))
-                       (let ((found
-                              (stdlib-warm!
-                               #:report
-                               (lambda (message)
-                                 (with-mutex
-                                  *send-lock*
-                                  (if progress?
-                                    (progress-report! out message)
-                                    (notice! out message)))))))
-                         (when progress?
-                           (with-mutex
-                            *send-lock*
-                            (progress-end!
-                             out
-                             (format #f "indexed ~a librar~a"
-                                     (length found)
-                                     (if (= (length found) 1) "y" "ies")))))))
-                     (lambda (key . arguments)
-                       (when progress?
-                         (with-mutex *send-lock*
-                                     (progress-end! out "indexing failed")))
-                       #f))))))
-      (set! *deep-threads* (cons thread *deep-threads*))
-      #t)))
+    (spawn-deep-thread!
+     (lambda ()
+       (catch #t
+              (lambda ()
+                (when progress?
+                  (with-mutex *send-lock*
+                              (progress-begin! out "Indexing the standard library")))
+                (let ((found
+                       (stdlib-warm!
+                        #:report
+                        (lambda (message)
+                          (with-mutex
+                           *send-lock*
+                           (if progress?
+                             (progress-report! out message)
+                             (notice! out message)))))))
+                  (when progress?
+                    (with-mutex
+                     *send-lock*
+                     (progress-end!
+                      out
+                      (format #f "indexed ~a librar~a"
+                              (length found)
+                              (if (= (length found) 1) "y" "ies")))))))
+              (lambda (key . arguments)
+                (when progress?
+                  (with-mutex *send-lock*
+                              (progress-end! out "indexing failed")))
+                #f))))
+    #t))
 
 (define (queue-deep-pass! out config uri text version dialect fast)
   "Compute the whole-file rules of @var{text} in a thread of their own.
@@ -1843,33 +1871,30 @@ report worth sending is a whole-file rule having something to add.
 A report is published only for the text it was computed from: a buffer that
 changed while the pass ran has findings of its own by now, and a report about
 an older text is one an editor would either drop or, worse, show."
-  (begin
-    (set! *deep-threads*
-          (cons (call-with-new-thread
-                 (lambda ()
-                   (catch #t
-                          (lambda ()
-                            (let ((all (all-warnings config text
-                                                     #:dialect dialect
-                                                     #:uri uri))
-                                  (compiled (compiler-json-diagnostics
-                                             uri text dialect)))
-                              (when (> (+ (length all) (length compiled))
-                                       (length fast))
-                                (with-mutex *send-lock*
-                                            (set! *deep-results*
-                                                  (cons (list uri version
-                                                              (list->vector
-                                                               (append
-                                                                (map (lambda (warning)
-                                                                       (diagnostic-of warning text))
-                                                                     (sort all
-                                                                           lint-warning<?))
-                                                                compiled))
-                                                              text)
-                                                        *deep-results*))))))
-                          (lambda (key . arguments) #f))))
-                *deep-threads*))))
+  (spawn-deep-thread!
+   (lambda ()
+     (catch #t
+            (lambda ()
+              (let ((all (all-warnings config text
+                                       #:dialect dialect
+                                       #:uri uri))
+                    (compiled (compiler-json-diagnostics
+                               uri text dialect)))
+                (when (> (+ (length all) (length compiled))
+                         (length fast))
+                  (with-mutex *send-lock*
+                              (set! *deep-results*
+                                    (cons (list uri version
+                                                (list->vector
+                                                 (append
+                                                  (map (lambda (warning)
+                                                         (diagnostic-of warning text))
+                                                       (sort all
+                                                             lint-warning<?))
+                                                  compiled))
+                                                text)
+                                          *deep-results*))))))
+            (lambda (key . arguments) #f)))))
 
 (define (flush-deep-results! out documents)
   "Publish the second reports the deep passes have finished.
@@ -1900,13 +1925,20 @@ is published is one about the text the editor is showing."
               (reverse pending))))
 
 (define (join-deep-passes!)
-  "Wait for the second passes still running, so an exit does not lose one."
-  (for-each (lambda (thread)
-              (catch #t
-                     (lambda () (join-thread thread))
-                     (lambda (key . arguments) #f)))
-            *deep-threads*)
-  (set! *deep-threads* '()))
+  "Wait for the second passes still running, so an exit does not lose one.
+
+Each pass unregisters itself when it ends, so the list only empties as they
+finish; joining a snapshot and looking again means a pass registered between
+the two is still waited for."
+  (let loop ()
+    (let ((threads (with-mutex *deep-lock* *deep-threads*)))
+      (unless (null? threads)
+        (for-each (lambda (thread)
+                    (catch #t
+                           (lambda () (join-thread thread))
+                           (lambda (key . arguments) #f)))
+                  threads)
+        (loop)))))
 
 (define (finish! out status documents session workspace)
   "Return @var{status} once every queued report has gone out.
