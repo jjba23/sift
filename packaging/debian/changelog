@@ -1,3 +1,9 @@
+sift (1.46.5-1) unstable; urgency=medium
+
+  * The language server keeps no copy of the buffer alive after a check, so a session left open for a long time stops growing without bound; thanks to @FuncProgLinux, whose report and patch this is (#38). The browser build compiles again under Hoot 0.10.0: the core asks `(sift strings)` for the four names Hoot's SRFI-13 re-exports without binding.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Tue, 15 Dec 2026 14:25:25 +0100
+
 sift (1.46.4-1) unstable; urgency=medium
 
   * A file with a bare `:' in a parameter list crashed `sift lint' in `docstring-texinfo': the reader kept `#<unspecified>' as that atom's package marker, and every `string=?' over a marker died on it. A colon at the front of a name is no package marker now.

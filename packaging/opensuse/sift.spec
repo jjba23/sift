@@ -20,7 +20,7 @@
 %global debug_package %{nil}
 
 Name:           sift
-Version:        1.46.4
+Version:        1.46.5
 Release:        0
 Summary:        Formatter and linter for Scheme, Racket, Emacs Lisp and Common Lisp
 License:        MIT
@@ -104,6 +104,8 @@ sed -i "s|\"\$here/../src\"|\"$SITE_PATH\"|" %{buildroot}%{_bindir}/sift
 %{_libdir}/guile/3.0/site-ccache/sift
 
 %changelog
+* Tue Dec 15 2026 Josep Bigorra <jjbigorra@gmail.com> - 1.46.5
+- The language server keeps no copy of the buffer alive after a check, so a session left open for a long time stops growing without bound; thanks to @FuncProgLinux, whose report and patch this is (#38). The browser build compiles again under Hoot 0.10.0: the core asks `(sift strings)` for the four names Hoot's SRFI-13 re-exports without binding.
 * Mon Dec 14 2026 Josep Bigorra <jjbigorra@gmail.com> - 1.46.4
 - A file with a bare `:' in a parameter list crashed `sift lint' in `docstring-texinfo': the reader kept `#<unspecified>' as that atom's package marker, and every `string=?' over a marker died on it. A colon at the front of a name is no package marker now.
 * Sun Dec 13 2026 Josep Bigorra <jjbigorra@gmail.com> - 1.46.3
