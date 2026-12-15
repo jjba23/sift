@@ -47,6 +47,7 @@
   #:use-module (ice-9 threads)
   #:use-module (sift records)
   #:use-module (sift reader)
+  #:use-module (sift strings)
   #:export (compiler-diagnostic?
             compiler-diagnostic-tool
             compiler-diagnostic-severity
@@ -180,7 +181,7 @@
 
 (define (position-of-snippet text snippet)
   "Return @code{(line . column)} where @var{snippet} first appears in @var{text}."
-  (let ((at (string-contains (string-downcase text) (string-downcase snippet))))
+  (let ((at (string-find (string-downcase text) (string-downcase snippet))))
     (if at
       (let* ((before (substring text 0 at))
              (line (- (length (string-split before #\newline)) 1))
@@ -344,7 +345,7 @@ control and build output are skipped."
     (if (not text)
       '()
       ;; the cheap test first: most project files have no package at all
-      (if (not (string-contains (string-downcase text) "defpackage"))
+      (if (not (string-find (string-downcase text) "defpackage"))
         '()
         (call-with-values
           (lambda () (read-source #:source text #:dialect 'cl #:file path))
@@ -436,7 +437,7 @@ A compiler that cannot find a package, a load file or its own runtime prints
 one of these before it prints a finding.  An empty list of findings from it is
 not the answer \"nothing is wrong\"."
   (and output
-    (any (lambda (needle) (string-contains output needle))
+    (any (lambda (needle) (string-find output needle))
          '("Unhandled " "debugger invoked" "fatal error"
            "cannot open load file" "No such file or directory"))
     #t))

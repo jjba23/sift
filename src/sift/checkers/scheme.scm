@@ -355,10 +355,10 @@ first expression, where it silently gets the wrong scope."
                   (replacement (if same-line? "unquote " "unquote"))
                   ;; a comment between the dot and the comma is the author's,
                   ;; and a rewrite that spans it would delete it
-                  (fix (and (string-every char-whitespace?
-                                          (substring source
-                                                     (node-end-index dot)
-                                                     (node-index unquote)))
+                  (fix (and (every-char char-whitespace?
+                                        (substring source
+                                                   (node-end-index dot)
+                                                   (node-index unquote)))
                          (lambda (text from to) replacement))))
              (set! warnings
                    (cons (make-lint-warning/range

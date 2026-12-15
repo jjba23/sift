@@ -1184,10 +1184,10 @@ exactly the bug that would reach a tab and no test."
         (assert-equal #:expect '() #:got offenders
           #:name "no file under src/sift/ names the browser, Wasm or Hoot")))
 
-    (test "the facade imports six core modules, and no more"
+    (test "the facade imports seven core modules, and no more"
       (assert-equal
         #:expect '((sift analysis) (sift format) (sift json) (sift lint)
-                   (sift reader) (sift records))
+                   (sift reader) (sift records) (sift strings))
         #:got (sort (core-modules-used-by-facade) module-name<?)
         #:name "the browser build's dependency on the core is this list"))
 

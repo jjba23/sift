@@ -416,17 +416,26 @@ when building for the browser (see ~build.sh~), so an `(ice-9 ...)' or
 | ~compat/ice-9/textual-ports.scm~      | ~get-string-all~, ~put-string~ and the rest of what sift names     |
 | ~compat/ice-9/threads.scm~            | a tab is one thread: ~current-processor-count~ answers 1, so ~(sift pool)~ takes its sequential path; every other procedure raises with a sentence |
 | ~compat/ice-9/ftw.scm~                | ~scandir~ answers the empty list: there are no directories to walk  |
-| ~compat/srfi/srfi-13.scm~             | Hoot has srfi-9, srfi-11 and srfi-14 and no SRFI-13, and Guile's own is written with a ~re-export~ Hoot does not implement; this is the thirteen procedures sift calls, written against ~(scheme base)~ |
+| ~compat/srfi/srfi-13.scm~             | Guile's own SRFI-13 is written with a ~re-export~ Hoot does not implement, and a Hoot older than 0.10.0 ships no SRFI-13 at all; this is the thirteen procedures sift calls, written against ~(scheme base)~ |
 
 The last one is the one worth a paragraph, because the failure it answers is not
 obvious.  The core imports SRFI-13 in twenty-six files -- `string-join',
-`string-index', `string-trim', `string-prefix?', `string-pad-right' and the rest
--- and a browser build that could not resolve `(srfi srfi-13)' would compile
-Guile's own file and stop at `(re-export ...)'.  So the stand-in is a file, and
-`tests/web.scm` runs the browser's copy in a second process and fails unless the
-format, lint and fix answers it gives are byte-for-byte the answers Guile's
-library gives.  A stand-in nobody compares is a second implementation, and a
-second implementation is a dialect of its own.
+`string-index', `string-trim', `string-prefix?' and the rest -- and a browser
+build that could not resolve `(srfi srfi-13)' would compile Guile's own file
+and stop at `(re-export ...)'.  So the stand-in is a file, and `tests/web.scm`
+runs the browser's copy in a second process and fails unless the format, lint
+and fix answers it gives are byte-for-byte the answers Guile's library gives.
+A stand-in nobody compares is a second implementation, and a second
+implementation is a dialect of its own.
+
+Hoot 0.10.0 ships an ~(srfi srfi-13)~ of its own, and Hoot searches its stdlib
+before the load path, so that is the one a current build finds and this file is
+what an older Hoot falls back to.  Hoot's is a list of re-exports from
+~(guile)~, whose export list promises names it does not bind: ~string-contains~,
+~string-every~, ~string-drop-right~ and ~string-pad-right~ resolved to
+expansion-time values and the compile stopped there.  The core no longer asks
+SRFI-13 for those four -- they are in ~(sift strings)~ below -- and the rest of
+what it does ask for is bound.
 
 Two names were found the hard way rather than by reading, and are worth a line
 each.  ~string-upcase~ and ~string-drop-right~ are Guile procedures that Hoot's
@@ -442,13 +451,13 @@ Five things were not shimmable, and the source changed instead.  Each change is
 one a native build is no worse for, and none of them leaves the browser's name
 in the core -- which is the rule the seam above is about:
 
-- *(sift strings)* is new: ~string-find~, ~every-char~, ~string-words~ and
-  ~pad-right~ are the four procedures sift needs that R7RS leaves out, written
-  against ~string-ref~ and ~string-append~.  Hoot's ~(srfi srfi-13)~ re-exports
-  fifty-four names it does not define, and a library whose export list promises
-  more than it delivers cannot be completed from outside.  The module is
-  portable Scheme with no target in sight, and reads as "what R7RS lacks"
-  because that is what it is.
+- *(sift strings)* is new: ~string-find~, ~every-char~, ~string-words~,
+  ~pad-right~ and ~drop-chars-right~ are the procedures sift needs that R7RS
+  leaves out, written against ~string-ref~ and ~string-append~.  Hoot's
+  ~(srfi srfi-13)~ re-exports names it does not define, and a library whose
+  export list promises more than it delivers cannot be completed from outside.
+  The module is portable Scheme with no target in sight, and reads as "what
+  R7RS lacks" because that is what it is.
 - a ~char-set~ is not a character.  Three call sites built one --
   `(char-set #\space #\tab)` -- because SRFI-13's trim and index procedures
   accept a character, a predicate *or* a character set, and Guile hands

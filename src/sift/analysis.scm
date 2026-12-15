@@ -1850,9 +1850,9 @@ is the only order a call and a formal list share."
               ;; A keyword, a default or a dotted tail is a shape this rewrite
               ;; cannot read positionally, and half an inline is worse than
               ;; none at all.
-              (not (string-contains formals-text ":"))
-              (not (string-contains formals-text "."))
-              (not (string-contains formals-text "&"))
+              (not (string-find formals-text ":"))
+              (not (string-find formals-text "."))
+              (not (string-find formals-text "&"))
               (let ((arguments (form-arguments node))
                     (nodes (cons body (descendants body))))
                 (and (= (length arguments) (length names))

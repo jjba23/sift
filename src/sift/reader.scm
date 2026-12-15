@@ -1380,7 +1380,7 @@ see?\": `(string->ast-list \"(a b)\")' gives one node, the list."
 
 A compressed source is the source it holds, so `foo.el.gz' has the extension
 of `foo.el'."
-  (let* ((path (if (string-suffix? ".gz" path) (string-drop-right path 3) path))
+  (let* ((path (if (string-suffix? ".gz" path) (drop-chars-right path 3) path))
          (dot (string-rindex path #\.)))
     (and dot
       (let ((slash (string-rindex path #\/)))
@@ -1421,7 +1421,7 @@ is the first thing in the file, and nothing else writes one."
            [else (string-prefix? "#lang " (string-trim-both (car rest)))]))
        'racket]
       [(any (lambda (line)
-              (string-contains line "lexical-binding: t"))
+              (string-find line "lexical-binding: t"))
             (take lines (min 2 (length lines))))
        'elisp]
       [(any (lambda (line)

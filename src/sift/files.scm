@@ -30,6 +30,7 @@
   #:use-module (ice-9 popen)
   #:use-module (ice-9 regex)
   #:use-module (ice-9 textual-ports)
+  #:use-module (sift strings)
   #:export (lisp-extensions
             lisp-path?
             compressed-path?
@@ -50,7 +51,7 @@
 
 (define (without-compression path)
   "Return @var{path} without the @code{.gz} suffix, when it has one."
-  (if (compressed-path? path) (string-drop-right path 3) path))
+  (if (compressed-path? path) (drop-chars-right path 3) path))
 
 (define (lisp-path? path)
   "Return @code{#t} when @var{path} ends in an extension sift reads.
@@ -142,7 +143,7 @@ a pattern with no wildcard in it a name."
 A pattern with no separator in it is matched against the file's own name, so
 `*.sps' means \"every .sps file, wherever it is\" rather than \"one in the
 workspace root\" -- which is what a person writing it means."
-  (let* ((subject (if (string-contains pattern "/") path (basename-of path)))
+  (let* ((subject (if (string-find pattern "/") path (basename-of path)))
          (regexp (make-regexp (glob-pattern pattern))))
     (and (regexp-exec regexp subject) #t)))
 

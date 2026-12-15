@@ -23,6 +23,7 @@
   #:use-module (ice-9 string-fun)
   #:use-module (ice-9 match)
   #:use-module (sift records)
+  #:use-module (sift strings)
   ;; The registry, so that a SARIF document can describe the rules it names.
   ;; `(sift lint)' does not import this module, so the dependency points one
   ;; way: the linter knows nothing about how it is printed.
@@ -540,20 +541,20 @@ can select, because the name printed is the name `--checker' takes."
          (severity-width 10)
          (code-width 9))
     (format port "~a ~a ~a ~a ~a~%"
-            (string-pad-right "NAME" name-width)
-            (string-pad-right "CODE" code-width)
-            (string-pad-right "DIALECTS" dialect-width)
-            (string-pad-right "SEVERITY" severity-width)
+            (pad-right "NAME" name-width)
+            (pad-right "CODE" code-width)
+            (pad-right "DIALECTS" dialect-width)
+            (pad-right "SEVERITY" severity-width)
             "DESCRIPTION")
     (for-each
      (lambda (checker)
        (format port "~a ~a ~a ~a ~a~%"
-               (string-pad-right (symbol->string (lint-checker-name checker))
-                                 name-width)
-               (string-pad-right (or (lint-checker-code checker) "") code-width)
-               (string-pad-right (dialects->string checker) dialect-width)
-               (string-pad-right (symbol->string (lint-checker-severity checker))
-                                 severity-width)
+               (pad-right (symbol->string (lint-checker-name checker))
+                          name-width)
+               (pad-right (or (lint-checker-code checker) "") code-width)
+               (pad-right (dialects->string checker) dialect-width)
+               (pad-right (symbol->string (lint-checker-severity checker))
+                          severity-width)
                (lint-checker-description checker)))
      checkers)))
 

@@ -74,6 +74,7 @@
   #:use-module (sift records)
   #:use-module (sift json)
   #:use-module (sift reader)
+  #:use-module (sift strings)
   #:use-module (sift format)
   #:use-module (sift lint)
   #:use-module (sift analysis)
@@ -745,7 +746,7 @@ finds nothing to extract says so instead of answering the buffer unchanged."
          (phrase (extraction-title-phrase to))
          (actions (extract-actions source dialect index index #:uri buffer-uri))
          (action (find (lambda (candidate)
-                         (string-contains (json-ref candidate "title") phrase))
+                         (string-find (json-ref candidate "title") phrase))
                        actions)))
     (if (not action)
       (usage-failure

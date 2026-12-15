@@ -32,6 +32,7 @@
   #:use-module (srfi srfi-13)
   #:use-module (ice-9 format)
   #:use-module (sift records)
+  #:use-module (sift strings)
   #:use-module (sift check base)
   #:export (guix-checkers
             gexp-quoted-checker
@@ -547,7 +548,7 @@ the same thing; the rules that are about gexp syntax itself keep asking
 (define (count-occurrences needle haystack)
   "Return how often @var{needle} occurs in @var{haystack}."
   (let loop ((text haystack) (count 0))
-    (let ((at (string-contains text needle)))
+    (let ((at (string-find text needle)))
       (if at
         (loop (substring text (+ at (string-length needle))) (+ count 1))
         count))))
@@ -740,7 +741,7 @@ package form mentions the label.  `always` drops every label."
 
 (define (git-host? text)
   (and text
-    (any (lambda (host) (string-contains (string-downcase text) host))
+    (any (lambda (host) (string-find (string-downcase text) host))
          git-hosts)
     #t))
 

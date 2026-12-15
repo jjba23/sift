@@ -5,11 +5,13 @@
 
 ;;; Commentary:
 ;;
-;; Three procedures that every Scheme programmer reaches for and that R7RS
+;; A few procedures that every Scheme programmer reaches for and that R7RS
 ;; does not have: find a substring, ask a question of every character, widen a
-;; field.  They are SRFI-13's, spelled `string-contains', `string-every' and
-;; `string-pad-right' there, and SRFI-13 is a large library that Guile carries
-;; in full -- but not every platform sift is built for does.
+;; field, drop characters from the end of one.  They are SRFI-13's, spelled
+;; `string-contains', `string-every', `string-pad-right' and
+;; `string-drop-right' there, and SRFI-13 is a large library that Guile carries
+;; in full -- but not every platform sift is built for does, and one of them
+;; exports every name above while binding only some of them.
 ;;
 ;; So they are written here against `string-ref', `char=?' and `string-append',
 ;; and they are spelled with names of sift's own.  That is the part worth
@@ -29,6 +31,7 @@
   #:export (string-find
             every-char
             pad-right
+            drop-chars-right
             string-words))
 
 ;;; ===== The optional ranges =====
@@ -155,3 +158,18 @@ a formatter that cut a description to fit a column would be lying about it."
     (if (> missing 0)
       (string-append text (make-string missing char))
       text)))
+
+;;; ===== Shortening a string =====
+
+(define (drop-chars-right string count)
+  "Return @var{string} without its last @var{count} characters.
+
+A @var{count} past the end of @var{string} is an error rather than an empty
+string, which is what SRFI-13 does and what a caller that computed the count
+from the string wants to hear about.  The name is not `drop-right', which is
+SRFI-1's and drops from a list."
+  (let ((end (- (string-length string) count)))
+    (if (< end 0)
+      (error "sift: drop-chars-right drops more than the string holds"
+             string count)
+      (substring string 0 end))))

@@ -94,6 +94,7 @@
   #:use-module (rnrs bytevectors)
   #:use-module (sift records)
   #:use-module (sift reader)
+  #:use-module (sift strings)
   #:use-module (sift lint)
   #:use-module (sift format)
   #:use-module (sift config)
@@ -327,7 +328,7 @@ position covers one character, which is what an editor can highlight."
   "Return the file name @var{path} ends in, without compression or extension."
   (let ((name (path-basename path)))
     (let ((name (if (string-suffix? ".gz" name)
-                  (string-drop-right name 3)
+                  (drop-chars-right name 3)
                   name)))
       (let ((dot (string-rindex name #\.)))
         (if dot (substring name 0 dot) name)))))

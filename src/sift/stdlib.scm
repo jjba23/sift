@@ -59,6 +59,7 @@
   #:use-module (ice-9 threads)
   #:use-module (sift records)
   #:use-module (sift reader)
+  #:use-module (sift strings)
   #:use-module (sift definitions)
   #:use-module (sift files)
   #:use-module (sift sources)
@@ -702,7 +703,7 @@ A name is looked for on @code{PATH} and a path is taken as it is: the resolved
 path is what the index is keyed on, and asking the resolver to resolve its own
 answer would find nothing."
   (cond
-    [(string-contains program "/") (and (file-exists? program) program)]
+    [(string-find program "/") (and (file-exists? program) program)]
     [else
       (let ((path (getenv "PATH")))
         (and path
@@ -1127,7 +1128,7 @@ over a buffer."
                (let loop ((names (stdlib-names library)) (found '()))
                  (cond
                    [(or (null? names) (>= (length found) limit)) (reverse found)]
-                   [(string-contains (string-downcase (car (car names))) needle)
+                   [(string-find (string-downcase (car (car names))) needle)
                     (loop (cdr names) (cons (car names) found))]
                    [else (loop (cdr names) found)]))
                '())))

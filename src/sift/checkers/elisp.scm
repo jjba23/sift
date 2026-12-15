@@ -720,7 +720,7 @@ header spelled `Package-Requires' or `package-requires' is one header."
 
 The declaration is the file's list of local variables, not part of the summary
 a package menu shows, and package.el cuts it off before it reads the summary."
-  (let ((cookie (string-contains text "-*-")))
+  (let ((cookie (string-find text "-*-")))
     (if cookie (string-trim-right (substring text 0 cookie)) text)))
 
 (define (package-line source)
@@ -734,7 +734,7 @@ and what a package menu lists."
       #f
       (let* ((span (car spans))
              (text (substring source (car span) (cdr span)))
-             (separator (and (blank-or-comment? text) (string-contains text "---"))))
+             (separator (and (blank-or-comment? text) (string-find text "---"))))
         (if separator
           (let* ((name (string-trim-both
                         (comment-body (substring text 0 separator))))
@@ -744,7 +744,7 @@ and what a package menu lists."
             (if (and (not (string-null? name)) (string-suffix? ".el" name))
               (list (car span)
                     (+ (car span) at)
-                    (string-drop-right name 3)
+                    (drop-chars-right name 3)
                     (summary-without-cookie
                      (string-trim-both (substring text at))))
               (loop (cdr spans))))
@@ -814,7 +814,7 @@ run under, and a rule that only answers in one of them is a rule half the
 project does not have."
   (let ((lower (string-downcase text)))
     (let loop ((start 0))
-      (let ((at (string-contains (substring lower start) "emacs")))
+      (let ((at (string-find (substring lower start) "emacs")))
         (cond
           [(not at) #f]
           [else
@@ -1065,7 +1065,7 @@ fails."
 (define (provide-mismatch-warnings ast source dialect)
   (let* ((name (package-name-of source))
          (theme? (and name (string-suffix? "-theme" name)))
-         (expected (and name (if theme? (string-drop-right name 6) name)))
+         (expected (and name (if theme? (drop-chars-right name 6) name)))
          (warnings '()))
     (if (not expected)
       '()
@@ -1101,7 +1101,7 @@ fails."
 
 (define (package-name-emacs-warnings ast source dialect)
   (let ((line (package-line source)))
-    (if (and line (string-contains (string-downcase (caddr line)) "emacs"))
+    (if (and line (string-find (string-downcase (caddr line)) "emacs"))
       (list (make-lint-warning
              'package-name-emacs 'warning
              "the package's name says Emacs, and every package in an Emacs archive is one; the `emacs` keyword says it once"
@@ -1126,13 +1126,13 @@ fails."
       (let ((text (substring source (car (car spans)) (cdr (car spans)))))
         (if (and (> number 1)
               (blank-or-comment? text)
-              (string-contains text "lexical-binding:"))
+              (string-find text "lexical-binding:"))
           (list (make-lint-warning
                  'lexical-binding-first-line 'error
                  "`lexical-binding` is declared below the first line, where Emacs applies it only after the file has been read, if at all"
                  (location-at-index
                   source
-                  (+ (car (car spans)) (string-contains text "lexical-binding:")))))
+                  (+ (car (car spans)) (string-find text "lexical-binding:")))))
           (loop (cdr spans) (+ number 1)))))))
 
 (define lexical-binding-first-line-checker
@@ -1291,7 +1291,7 @@ the same string with the angle-bracket names understood."
      (lambda (span)
        (let* ((start (car span))
               (text (substring source start (cdr span)))
-              (at (string-contains text ".emacs.d")))
+              (at (string-find text ".emacs.d")))
          (when (and at
                  (not (blank-or-comment? text))
                  ;; a path a comment mentions is a comment, and a docstring
@@ -1356,7 +1356,7 @@ empty string rather than its neighbour's text."
       (let ((name (and (pair? (form-arguments node))
                     (quoted-symbol (car (form-arguments node))))))
         (and name
-          (string-contains (symbol->string name) "--")
+          (string-find (symbol->string name) "--")
           name)))))
 
 (define (autoload-private-warnings ast source dialect)
